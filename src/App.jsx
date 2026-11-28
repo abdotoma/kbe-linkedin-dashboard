@@ -198,22 +198,34 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
 
 /* ---------- الملخصات ---------- */
 
-function kbeStats(days, planPosts) {
+// One shared connection state for every view: 'loading' while the live
+// rows are being fetched, 'live' once Supabase answers, 'fallback' only
+// when Supabase is truly unreachable or the env vars are missing.
+// (Before this fix the summary views had no loading state: while the
+// fetch was still running they wrongly said "Supabase غير متصل".)
+function liveSourceText(sbState) {
+  if (sbState === 'loading') return 'جارٍ الاتصال بـ Supabase لجلب البيانات الحية…'
+  if (sbState === 'live') return 'البيانات حية من Supabase (مسودات، خطة، موافقات).'
+  return 'البيانات من الملف المحلي — Supabase غير متصل.'
+}
+
+function kbeStats(days, planPosts, overrides = {}) {
   const allItems = days.flatMap((d) => d.items)
-  const pending = allItems.filter((it) => it.status === 'draft').length
-  const published = allItems.filter((it) => it.status === 'published').length
-  const planApproved = planPosts.filter((p) => p.status === 'approved').length
+  const st = (it) => overrides[it.id] || it.status
+  const pending = allItems.filter((it) => st(it) === 'draft').length
+  const published = allItems.filter((it) => st(it) === 'published').length
+  const planApproved = planPosts.filter((p) => (overrides[p.id] || p.status) === 'approved').length
   return { total: allItems.length, pending, published, planTotal: planPosts.length, planApproved, connect: data.connectQueue.counts }
 }
 
-function HomeView({ days, planPosts, live, goTo }) {
-  const s = kbeStats(days, planPosts)
+function HomeView({ days, planPosts, sbState, overrides, goTo }) {
+  const s = kbeStats(days, planPosts, overrides)
   return (
     <div>
       <div className="summary-grid">
         <article className="card summary-card" onClick={() => goTo('kbe')} role="button" tabIndex={0}>
           <h2>📊 ملخص KBE</h2>
-          <p className="day-summary">KBE Energy · LinkedIn · حساب ABDO TARRIS — {live ? 'البيانات حية من Supabase (مسودات، خطة، موافقات).' : 'البيانات من الملف المحلي — Supabase غير متصل.'}</p>
+          <p className="day-summary">KBE Energy · LinkedIn · حساب ABDO TARRIS — {liveSourceText(sbState)}</p>
           <div className="stats-bar">
             <div className="stat stat-amber"><strong>{s.pending}</strong><span>مسودة بانتظار الموافقة</span></div>
             <div className="stat stat-teal"><strong>{s.published}</strong><span>تعليق منشور</span></div>
@@ -236,13 +248,13 @@ function HomeView({ days, planPosts, live, goTo }) {
   )
 }
 
-function KbeSummaryView({ days, planPosts, planWeek, live, goTo }) {
-  const s = kbeStats(days, planPosts)
+function KbeSummaryView({ days, planPosts, planWeek, sbState, overrides, goTo }) {
+  const s = kbeStats(days, planPosts, overrides)
   return (
     <div>
       <div className="week-head">
         <h2>ملخص KBE — LinkedIn</h2>
-        <p>كل الأرقام هنا من بيانات KBE فقط (مسودات التعليقات، الخطة الأسبوعية، قائمة الإضافة). {live ? 'المصدر: Supabase مباشرة — البيانات حية.' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</p>
+        <p>كل الأرقام هنا من بيانات KBE فقط (مسودات التعليقات، الخطة الأسبوعية، قائمة الإضافة). {sbState === 'live' ? 'المصدر: Supabase مباشرة — البيانات حية.' : sbState === 'loading' ? 'جارٍ جلب البيانات الحية من Supabase…' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</p>
       </div>
       <div className="stats-bar">
         <div className="stat"><strong>{s.total}</strong><span>بطاقة تعليق إجمالاً</span></div>
@@ -302,7 +314,7 @@ function LiveBar({ sbState, sbError }) {
 
 /* ---------- العرض اليومي: شهر ← أسبوع ← يوم واحد ---------- */
 
-function DailyView({ days, live, sbState, sbError, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
+function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
   const [filter, setFilter] = useState('all')
 
   const allDays = days
@@ -366,8 +378,6 @@ function DailyView({ days, live, sbState, sbError, overrides, onSetStatus, onCle
 
   return (
     <div>
-      <LiveBar sbState={sbState} sbError={sbError} />
-
       <div className="stats-bar">
         <div className="stat"><strong>{counts.all}</strong><span>بطاقة بهذا اليوم</span></div>
         <div className="stat stat-amber"><strong>{pending.length}</strong><span>بانتظار الموافقة</span></div>
@@ -456,10 +466,9 @@ function DailyView({ days, live, sbState, sbError, overrides, onSetStatus, onCle
   )
 }
 
-function WeeklyView({ plan, live, sbState, sbError, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
+function WeeklyView({ plan, live, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
   return (
     <div>
-      <LiveBar sbState={sbState} sbError={sbError} />
       <div className="week-head">
         <h2>الخطة الأسبوعية — {plan.week}</h2>
         <p>{plan.summary}</p>
@@ -842,7 +851,7 @@ export default function App() {
           <p className="subtitle">KBE Energy · حساب ABDO TARRIS · طاقة شمسية — السعودية والعراق</p>
         </div>
         <div className="header-meta">
-          <span>{live ? '✓ متصل بـ Supabase — البيانات حية' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</span>
+          <span>{sbState === 'live' ? '✓ متصل بـ Supabase — البيانات حية' : sbState === 'loading' ? 'جارٍ الاتصال بـ Supabase…' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</span>
           <a href={data.meta.profileUrl} target="_blank" rel="noreferrer">بروفايل عبدو على LinkedIn ↗</a>
         </div>
       </header>
@@ -856,12 +865,16 @@ export default function App() {
         <button className={view === 'connect' ? 'tab active' : 'tab'} onClick={() => setView('connect')}>🤝 قائمة الإضافة</button>
       </nav>
 
+      {/* One shared connection bar for every view (was only inside the
+          Daily/Weekly views, so the summaries showed a stale fallback). */}
+      <LiveBar sbState={sbState} sbError={sbError} />
+
       <main>
         {view === 'home' ? (
-          <HomeView days={days} planPosts={plan.posts} live={live} goTo={setView} />
+          <HomeView days={days} planPosts={plan.posts} sbState={sbState} overrides={overrides} goTo={setView} />
         ) : null}
         {view === 'kbe' ? (
-          <KbeSummaryView days={days} planPosts={plan.posts} planWeek={plan} live={live} goTo={setView} />
+          <KbeSummaryView days={days} planPosts={plan.posts} planWeek={plan} sbState={sbState} overrides={overrides} goTo={setView} />
         ) : null}
         {view === 'smart' ? (
           <SmartSolarView />
@@ -870,8 +883,6 @@ export default function App() {
           <DailyView
             days={days}
             live={live}
-            sbState={sbState}
-            sbError={sbError}
             overrides={overrides}
             onSetStatus={setStatus}
             onClearStatus={clearStatus}
@@ -884,8 +895,6 @@ export default function App() {
           <WeeklyView
             plan={plan}
             live={live}
-            sbState={sbState}
-            sbError={sbError}
             overrides={overrides}
             onSetStatus={setStatus}
             onClearStatus={clearStatus}
@@ -899,7 +908,7 @@ export default function App() {
 
       <footer className="app-footer">
         <p>قاعدة ثابتة: لا يُنشر أي تعليق أو بوست أو لايك بدون موافقة عبدو الصريحة على النص النهائي حرفياً. هذه اللوحة للمراجعة فقط.</p>
-        <p>البيانات من: {live ? 'Supabase — KBE CRM (linkedin_interactions / linkedin_people)، حية' : data.meta.sources.join(' · ')}</p>
+        <p>البيانات من: {sbState === 'live' ? 'Supabase — KBE CRM (linkedin_interactions / linkedin_people)، حية' : sbState === 'loading' ? 'جارٍ الاتصال بـ Supabase…' : data.meta.sources.join(' · ')}</p>
       </footer>
     </div>
   )
