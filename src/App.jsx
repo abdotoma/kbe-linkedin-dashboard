@@ -37,11 +37,33 @@ function monthLabelOf(monthKey) {
   return `${AR_MONTHS[parseInt(m, 10) - 1]} ${y}`
 }
 function weekOfMonth(dateStr) {
-  return Math.ceil(parseInt(dateStr.slice(8, 10), 10) / 7) // 1..5
+  // الأسبوع يبدأ السبت وينتهي الجمعة. أسبوع الشهر = الأسبوع (سبت–جمعة) الذي يقع
+  // فيه التاريخ، ويُحسب من سبت أسبوع اليوم الأول من الشهر (وقد يكون من الشهر السابق).
+  // مثال تشرين الثاني 2026 (1 منه أحد): السبت 21–الجمعة 27 أسبوع رابع، والسبت 28 أسبوع خامس.
+  const d = new Date(dateStr + 'T12:00:00')
+  const first = new Date(d.getFullYear(), d.getMonth(), 1, 12, 0, 0)
+  const backToSat = (first.getDay() + 1) % 7 // أيام الرجوع من اليوم الأول إلى سبت أسبوعه
+  const firstSat = new Date(first)
+  firstSat.setDate(1 - backToSat)
+  const diffDays = Math.round((d - firstSat) / 86400000)
+  return Math.floor(diffDays / 7) + 1
 }
-function weekdayOrder(dateStr) {
-  // السبت أولاً (0) ثم الأحد (1) … الجمعة (6)
-  return (new Date(dateStr + 'T12:00:00').getDay() + 1) % 7
+function weekRangeLabel(monthKey, weekNum) {
+  // نطاق الأسبوع (سبت–جمعة) بصيغة: السبت 21 – الجمعة 27 تشرين الثاني
+  const [y, m] = monthKey.split('-').map((v) => parseInt(v, 10))
+  const first = new Date(y, m - 1, 1, 12, 0, 0)
+  const backToSat = (first.getDay() + 1) % 7
+  const sat = new Date(first)
+  sat.setDate(1 - backToSat + (weekNum - 1) * 7)
+  const fri = new Date(sat)
+  fri.setDate(sat.getDate() + 6)
+  const dayName = (dt) => AR_WEEKDAYS[dt.getDay()]
+  const dayNum = (dt) => dt.getDate()
+  const monthName = (dt) => AR_MONTHS[dt.getMonth()]
+  const sameMonth = sat.getMonth() === fri.getMonth()
+  const start = `${dayName(sat)} ${dayNum(sat)}${sameMonth ? '' : ' ' + monthName(sat)}`
+  const end = `${dayName(fri)} ${dayNum(fri)} ${monthName(fri)}`
+  return `${start} – ${end}`
 }
 
 // Fallback mode only (Supabase not configured / unreachable): local
@@ -319,156 +341,191 @@ function LiveBar({ sbState, sbError }) {
   )
 }
 
-/* ---------- العرض اليومي: شهر ← أسبوع ← يوم واحد ---------- */
+/* ---------- العرض اليومي: تنقّل متدرج شهر ← أسبوع ← يوم ← منشورات ---------- */
 
 function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
   const [filter, setFilter] = useState('all')
+  // المستوى الحالي: أشهر فقط ← أسابيع الشهر ← أيام الأسبوع ← منشورات اليوم
+  const [level, setLevel] = useState('months') // months | weeks | days | posts
+  const [month, setMonth] = useState(null)
+  const [week, setWeek] = useState(null)
+  const [day, setDay] = useState(null)
 
   const allDays = days
-  const latestDate = useMemo(() => [...allDays].sort((a, b) => a.date.localeCompare(b.date)).pop()?.date, [allDays])
 
   const months = useMemo(() => {
     const set = new Set(allDays.map((d) => monthKeyOf(d.date)))
     return [...set].sort().reverse() // الأحدث أولاً
   }, [allDays])
-  const [month, setMonth] = useState(months[0])
 
+  const daysInMonth = useMemo(
+    () => (month ? allDays.filter((d) => monthKeyOf(d.date) === month) : []),
+    [month, allDays],
+  )
   const weeksInMonth = useMemo(() => {
-    const set = new Set(allDays.filter((d) => monthKeyOf(d.date) === month).map((d) => weekOfMonth(d.date)))
-    return [...set].sort((a, b) => a - b)
-  }, [month, allDays])
-  const [week, setWeek] = useState(null)
-  const activeWeek = week && weeksInMonth.includes(week) ? week : weeksInMonth[weeksInMonth.length - 1]
+    const set = new Set(daysInMonth.map((d) => weekOfMonth(d.date)))
+    return [...set].sort((a, b) => a - b) // الأول ← الخامس
+  }, [daysInMonth])
 
   const daysInWeek = useMemo(() => {
+    if (!month || !week) return []
     return allDays
-      .filter((d) => monthKeyOf(d.date) === month && weekOfMonth(d.date) === activeWeek)
-      .sort((a, b) => weekdayOrder(a.date) - weekdayOrder(b.date))
-  }, [month, activeWeek, allDays])
+      .filter((d) => monthKeyOf(d.date) === month && weekOfMonth(d.date) === week)
+      .sort((a, b) => a.date.localeCompare(b.date)) // زمني: السبت أولاً … الجمعة آخراً
+  }, [month, week, allDays])
 
-  // يوم واحد فقط في كل مرة — الافتراضي: اليوم الأحدث في البيانات (اليوم)
-  const [day, setDay] = useState(latestDate)
-  const selectedDay = daysInWeek.find((d) => d.date === day) || daysInWeek[0] || null
+  const selectedDay = daysInWeek.find((d) => d.date === day) || null
   const dayItems = selectedDay ? selectedDay.items : []
-  const counts = useMemo(() => {
-    const c = { all: dayItems.length, draft: 0, published: 0, skipped: 0 }
-    dayItems.forEach((it) => {
+
+  function countItems(items) {
+    const c = { all: items.length, draft: 0, published: 0, skipped: 0 }
+    items.forEach((it) => {
       const s = overrides[it.id] || it.status
       if (s === 'draft') c.draft += 1
       if (s === 'published') c.published += 1
       if (s === 'skipped' || s === 'rejected') c.skipped += 1
     })
     return c
-  }, [dayItems, overrides])
-
-  const pending = dayItems.filter((it) => (overrides[it.id] || it.status) === 'draft')
-
-  function firstDayOf(monthKey, weekNum) {
-    const ds = allDays
-      .filter((d) => monthKeyOf(d.date) === monthKey && weekOfMonth(d.date) === weekNum)
-      .sort((a, b) => weekdayOrder(a.date) - weekdayOrder(b.date))
-    return ds.length ? ds[0].date : null
   }
 
-  function pickMonth(m) {
-    const weeks = [...new Set(allDays.filter((d) => monthKeyOf(d.date) === m).map((d) => weekOfMonth(d.date)))].sort((a, b) => a - b)
-    const w = weeks[weeks.length - 1]
-    setMonth(m)
-    setWeek(w)
-    setDay(firstDayOf(m, w))
-  }
+  // الإحصاءات حسب المستوى الذي أنت فيه
+  const scopeItems =
+    level === 'posts' ? dayItems
+    : level === 'days' ? daysInWeek.flatMap((d) => d.items)
+    : level === 'weeks' ? daysInMonth.flatMap((d) => d.items)
+    : allDays.flatMap((d) => d.items)
+  const counts = countItems(scopeItems)
+  const scopeLabel =
+    level === 'posts' ? (selectedDay ? `يوم ${selectedDay.label}` : '')
+    : level === 'days' ? `${WEEK_NAMES[week - 1]} — ${month ? monthLabelOf(month) : ''}`
+    : level === 'weeks' ? (month ? monthLabelOf(month) : '')
+    : 'كل الأشهر'
+  const pending = scopeItems.filter((it) => (overrides[it.id] || it.status) === 'draft')
 
-  function pickWeek(w) {
-    setWeek(w)
-    setDay(firstDayOf(month, w))
-  }
+  function openMonth(m) { setMonth(m); setWeek(null); setDay(null); setLevel('weeks') }
+  function openWeek(w) { setWeek(w); setDay(null); setLevel('days') }
+  function openDay(dateStr) { setDay(dateStr); setLevel('posts') }
+  function goMonths() { setLevel('months') }
+  function goWeeks() { setLevel('weeks') }
+  function goDays() { setLevel('days') }
+
+  const dayLabel = (d) => `${AR_WEEKDAYS[new Date(d.date + 'T12:00:00').getDay()]} ${parseInt(d.date.slice(8, 10), 10)}`
 
   return (
     <div>
       <div className="stats-bar">
-        <div className="stat"><strong>{counts.all}</strong><span>بطاقة بهذا اليوم</span></div>
+        <div className="stat"><strong>{counts.all}</strong><span>بطاقة — {scopeLabel}</span></div>
         <div className="stat stat-amber"><strong>{pending.length}</strong><span>بانتظار الموافقة</span></div>
         <div className="stat stat-teal"><strong>{counts.published}</strong><span>منشورة</span></div>
         <div className="stat stat-grey"><strong>{counts.skipped}</strong><span>ملغاة / مرفوضة</span></div>
-        <div className="stat"><strong>{data.dailyLimits.draftsPerDay}</strong><span>حد المسودات اليومي</span></div>
-        <div className="stat"><strong>{data.dailyLimits.publishedPerDay}</strong><span>حد المنشورات اليومي</span></div>
-      </div>
-
-      <div className="how-box">
-        <strong>كيف تتم التعديلات؟</strong>
-        <p>المسودات تأتي من Supabase مباشرة — كل فحص صباحي أو مسائي يضيف سامر مسوداته هناك فتظهر هنا دون أي تحديث يدوي. اضغط «أوافق» أو «أرفض» أو اكتب ملاحظة تعديل تحت أي مسودة: تُحفظ في Supabase فوراً، وسامر يراها وينشر على LinkedIn. لا يُنشر أي شيء من هنا.</p>
-      </div>
-
-      <div className="nav-level">
-        <span className="nav-label">الشهر:</span>
-        <div className="filters">
-          {months.map((m) => (
-            <button key={m} className={month === m ? 'chip active' : 'chip'} onClick={() => pickMonth(m)}>{monthLabelOf(m)}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="nav-level">
-        <span className="nav-label">الأسبوع:</span>
-        <div className="filters">
-          {weeksInMonth.map((w) => (
-            <button key={w} className={activeWeek === w ? 'chip active' : 'chip'} onClick={() => pickWeek(w)}>{WEEK_NAMES[w - 1]}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="nav-level">
-        <span className="nav-label">اليوم:</span>
-        <div className="filters day-tabs">
-          {daysInWeek.map((d) => (
-            <button
-              key={d.date}
-              className={selectedDay && d.date === selectedDay.date ? 'chip day-tab active' : 'chip day-tab'}
-              onClick={() => setDay(d.date)}
-            >
-              {AR_WEEKDAYS[new Date(d.date + 'T12:00:00').getDay()]} {parseInt(d.date.slice(8, 10), 10)}
-            </button>
-          ))}
-        </div>
+        {level === 'posts' ? (
+          <>
+            <div className="stat"><strong>{data.dailyLimits.draftsPerDay}</strong><span>حد المسودات اليومي</span></div>
+            <div className="stat"><strong>{data.dailyLimits.publishedPerDay}</strong><span>حد المنشورات اليومي</span></div>
+          </>
+        ) : null}
       </div>
 
       <div className="filters">
-        <button className={filter === 'all' ? 'chip active' : 'chip'} onClick={() => setFilter('all')}>الكل ({counts.all})</button>
-        <button className={filter === 'draft' ? 'chip active' : 'chip'} onClick={() => setFilter('draft')}>بانتظار الموافقة ({pending.length})</button>
-        <button className={filter === 'published' ? 'chip active' : 'chip'} onClick={() => setFilter('published')}>منشورة ({counts.published})</button>
-        <button className={filter === 'skipped' ? 'chip active' : 'chip'} onClick={() => setFilter('skipped')}>ملغاة / مرفوضة ({counts.skipped})</button>
+        <button className="chip" onClick={goMonths}>التعليقات والردود</button>
+        {level !== 'months' && month ? (
+          <button className="chip" onClick={goWeeks}>{monthLabelOf(month)}</button>
+        ) : null}
+        {level !== 'months' && level !== 'weeks' && week ? (
+          <button className="chip" onClick={goDays}>{WEEK_NAMES[week - 1]}</button>
+        ) : null}
+        {level === 'posts' && selectedDay ? (
+          <span className="chip active">{selectedDay.label}</span>
+        ) : null}
       </div>
 
-      {selectedDay ? (
-        <section className="day-section">
-          <h2>{selectedDay.label}</h2>
-          <p className="day-summary">{selectedDay.summary}</p>
-          {dayItems
-            .filter((it) => {
-              const s = overrides[it.id] || it.status
-              if (filter === 'all') return true
-              if (filter === 'draft') return s === 'draft'
-              if (filter === 'published') return s === 'published'
-              if (filter === 'skipped') return s === 'skipped' || s === 'rejected'
-              return true
-            })
-            .map((it) => (
-              <DraftCard
-                key={it.id}
-                item={it}
-                statusOverride={overrides[it.id]}
-                onSetStatus={onSetStatus}
-                onClearStatus={onClearStatus}
-                editNote={notes[it.id]}
-                onSaveNote={onSaveNote}
-                live={live}
-                saving={!!savingIds[it.id]}
-              />
-            ))}
-        </section>
-      ) : (
-        <p className="day-summary">لا توجد أيام بهذا الأسبوع في البيانات.</p>
-      )}
+      {level === 'months' ? (
+        <div>
+          <div className="nav-level"><span className="nav-label">الشهر:</span></div>
+          <div className="filters">
+            {months.map((m) => {
+              const c = countItems(allDays.filter((d) => monthKeyOf(d.date) === m).flatMap((d) => d.items))
+              return (
+                <button key={m} className="chip" onClick={() => openMonth(m)}>
+                  {monthLabelOf(m)} ({c.all} بطاقة · {c.draft} بانتظار الموافقة)
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {level === 'weeks' ? (
+        <div>
+          <div className="nav-level"><span className="nav-label">الأسبوع:</span></div>
+          <div className="filters">
+            {weeksInMonth.map((w) => {
+              const c = countItems(allDays.filter((d) => monthKeyOf(d.date) === month && weekOfMonth(d.date) === w).flatMap((d) => d.items))
+              return (
+                <button key={w} className="chip" onClick={() => openWeek(w)}>
+                  {WEEK_NAMES[w - 1]} — {weekRangeLabel(month, w)} ({c.all} بطاقة · {c.draft} بانتظار الموافقة)
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {level === 'days' ? (
+        <div>
+          <div className="nav-level"><span className="nav-label">اليوم:</span></div>
+          <div className="filters day-tabs">
+            {daysInWeek.map((d) => {
+              const c = countItems(d.items)
+              return (
+                <button key={d.date} className="chip day-tab" onClick={() => openDay(d.date)}>
+                  {dayLabel(d)} ({c.all} بطاقة · {c.draft} بانتظار الموافقة)
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {level === 'posts' && selectedDay ? (
+        <div>
+          <div className="filters">
+            <button className={filter === 'all' ? 'chip active' : 'chip'} onClick={() => setFilter('all')}>الكل ({counts.all})</button>
+            <button className={filter === 'draft' ? 'chip active' : 'chip'} onClick={() => setFilter('draft')}>بانتظار الموافقة ({pending.length})</button>
+            <button className={filter === 'published' ? 'chip active' : 'chip'} onClick={() => setFilter('published')}>منشورة ({counts.published})</button>
+            <button className={filter === 'skipped' ? 'chip active' : 'chip'} onClick={() => setFilter('skipped')}>ملغاة / مرفوضة ({counts.skipped})</button>
+          </div>
+          <section className="day-section">
+            <h2>{selectedDay.label}</h2>
+            <p className="day-summary">{selectedDay.summary}</p>
+            {dayItems
+              .filter((it) => {
+                const s = overrides[it.id] || it.status
+                if (filter === 'all') return true
+                if (filter === 'draft') return s === 'draft'
+                if (filter === 'published') return s === 'published'
+                if (filter === 'skipped') return s === 'skipped' || s === 'rejected'
+                return true
+              })
+              .map((it) => (
+                <DraftCard
+                  key={it.id}
+                  item={it}
+                  statusOverride={overrides[it.id]}
+                  onSetStatus={onSetStatus}
+                  onClearStatus={onClearStatus}
+                  editNote={notes[it.id]}
+                  onSaveNote={onSaveNote}
+                  live={live}
+                  saving={!!savingIds[it.id]}
+                />
+              ))}
+          </section>
+        </div>
+      ) : null}
+      {level === 'posts' && !selectedDay ? (
+        <p className="day-summary">لا توجد بطاقات بهذا اليوم.</p>
+      ) : null}
     </div>
   )
 }
