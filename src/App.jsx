@@ -288,7 +288,6 @@ function KbeSummaryView({ days, planPosts, planWeek, sbState, overrides, goTo })
     <div>
       <div className="week-head">
         <h2>ملخص KBE — LinkedIn</h2>
-        <p>كل الأرقام هنا من بيانات KBE فقط (مسودات التعليقات، الخطة الأسبوعية، قائمة الإضافة). {sbState === 'live' ? 'المصدر: Supabase مباشرة — البيانات حية.' : sbState === 'loading' ? 'جارٍ جلب البيانات الحية من Supabase…' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</p>
       </div>
       <div className="stats-bar">
         <div className="stat"><strong>{s.total}</strong><span>بطاقة تعليق إجمالاً</span></div>
