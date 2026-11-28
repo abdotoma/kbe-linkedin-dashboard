@@ -361,6 +361,11 @@ a { color: var(--copper); }
   color: #bf360c;
 }
 .live-err { margin-top: 6px; font-size: 15px; }
+.live-error {
+  background: #fdecea;
+  border: 1px solid #c62828;
+  color: #7f0000;
+}
 
 /* ---------- تبويبات الأيام (يوم واحد في كل مرة) ---------- */
 .day-tabs { margin: 0; }

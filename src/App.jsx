@@ -203,6 +203,13 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
 // when Supabase is truly unreachable or the env vars are missing.
 // (Before this fix the summary views had no loading state: while the
 // fetch was still running they wrongly said "Supabase غير متصل".)
+// The server's real error text (truncated): a database constraint error
+// (e.g. a status value the database refuses) is not a connection problem,
+// and the user must be able to tell the difference.
+function serverErrorText(err) {
+  return String((err && err.message) || err || '').slice(0, 220)
+}
+
 function liveSourceText(sbState) {
   if (sbState === 'loading') return 'جارٍ الاتصال بـ Supabase لجلب البيانات الحية…'
   if (sbState === 'live') return 'البيانات حية من Supabase (مسودات، خطة، موافقات).'
@@ -764,27 +771,55 @@ export default function App() {
     if (found) {
       setSaving(id, true)
       setSbError('')
+      // The database check constraint on linkedin_interactions.status does
+      // NOT accept 'rejected' (a PATCH with it fails with 23514), so a
+      // rejection is stored as 'skipped' — the accepted value that also
+      // means "not published" — with a marker appended to the row's notes
+      // in the SAME single PATCH. The card keeps showing "مرفوضة" via the
+      // local display-only override below (the stored status stays 'skipped').
+      const isReject = status === 'rejected'
+      const storedStatus = isReject ? 'skipped' : status
+      let newNotes = null
+      if (isReject) {
+        const stamp = todayBaghdadLabel()
+        const current = found.item.note || ''
+        newNotes = current
+          ? `${current}\n[${stamp}] رفضها عبدو من التطبيق`
+          : `[${stamp}] رفضها عبدو من التطبيق`
+      }
       try {
-        const patch = { status }
+        const patch = { status: storedStatus }
         if (status === 'approved') patch.approved_at = new Date().toISOString()
+        if (isReject) patch.notes = newNotes
         await patchInteraction(id, patch)
+        // Display-only override: the card keeps the "مرفوضة" badge and the
+        // ملغاة/مرفوضة filter counts it, while the stored status is 'skipped'.
+        if (isReject) {
+          const nextOverrides = { ...overrides, [id]: 'rejected' }
+          setOverrides(nextOverrides)
+          saveJson('kbe-li-status', nextOverrides)
+        }
+        const apply = (it) =>
+          it.id === id
+            ? { ...it, status: storedStatus, note: isReject ? newNotes : it.note }
+            : it
         if (found.kind === 'day') {
           setLiveDays((prev) =>
             prev.map((d) => ({
               ...d,
-              items: d.items.map((it) => (it.id === id ? { ...it, status } : it)),
+              items: d.items.map(apply),
             })),
           )
         } else {
           setLivePlan((prev) =>
             prev
-              ? { ...prev, posts: prev.posts.map((p) => (p.id === id ? { ...p, status } : p)) }
+              ? { ...prev, posts: prev.posts.map(apply) }
               : prev,
           )
         }
       } catch (err) {
         console.error('Supabase PATCH failed:', err)
-        setSbError('تعذّر حفظ الموافقة في Supabase — تحقق من الاتصال وحاول مجدداً.')
+        setSbError(`تعذّر حفظ الموافقة في Supabase — ${serverErrorText(err)}`)
       } finally {
         setSaving(id, false)
       }
@@ -829,7 +864,7 @@ export default function App() {
         }
       } catch (err) {
         console.error('Supabase PATCH (note) failed:', err)
-        setSbError('تعذّر حفظ الملاحظة في Supabase — تحقق من الاتصال وحاول مجدداً.')
+        setSbError(`تعذّر حفظ الملاحظة في Supabase — ${serverErrorText(err)}`)
       } finally {
         setSaving(id, false)
       }
@@ -868,6 +903,9 @@ export default function App() {
       {/* One shared connection bar for every view (was only inside the
           Daily/Weekly views, so the summaries showed a stale fallback). */}
       <LiveBar sbState={sbState} sbError={sbError} />
+      {/* A failed save must be visible even while connected: a constraint
+          error is not a connection problem, so the server's text is shown. */}
+      {sbError ? <div className="live-bar live-error" role="alert">{sbError}</div> : null}
 
       <main>
         {view === 'home' ? (
