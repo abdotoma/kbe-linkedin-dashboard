@@ -272,7 +272,12 @@ function HomeView({ days, planPosts, sbState, overrides, goTo }) {
           <span className="summary-link">فتح ملخص Smart Solar ←</span>
         </article>
       </div>
-      <p className="day-summary">اختر ملخصاً من الأعلى، أو انتقل مباشرة إلى: العرض اليومي (شهر ← أسبوع ← يوم)، الخطة الأسبوعية، أو قائمة الإضافة.</p>
+      <p className="day-summary">اختر ملخصاً من الأعلى، أو انتقل مباشرة إلى:</p>
+      <div className="filters">
+        <button className="chip" onClick={() => goTo('daily')}>📅 العرض اليومي</button>
+        <button className="chip" onClick={() => goTo('weekly')}>🗓️ الخطة الأسبوعية</button>
+        <button className="chip" onClick={() => goTo('connect')}>🤝 قائمة الإضافة</button>
+      </div>
     </div>
   )
 }
@@ -952,9 +957,6 @@ export default function App() {
         <button className={view === 'home' ? 'tab active' : 'tab'} onClick={() => setView('home')}>🏠 الملخصات</button>
         <button className={view === 'kbe' ? 'tab active' : 'tab'} onClick={() => setView('kbe')}>📊 ملخص KBE</button>
         <button className={view === 'smart' ? 'tab active' : 'tab'} onClick={() => setView('smart')}>🔒 ملخص Smart Solar</button>
-        <button className={view === 'daily' ? 'tab active' : 'tab'} onClick={() => setView('daily')}>📅 العرض اليومي</button>
-        <button className={view === 'weekly' ? 'tab active' : 'tab'} onClick={() => setView('weekly')}>🗓️ الخطة الأسبوعية</button>
-        <button className={view === 'connect' ? 'tab active' : 'tab'} onClick={() => setView('connect')}>🤝 قائمة الإضافة</button>
       </nav>
 
       {/* One shared connection bar for every view (was only inside the
@@ -965,6 +967,11 @@ export default function App() {
       {sbError ? <div className="live-bar live-error" role="alert">{sbError}</div> : null}
 
       <main>
+        {(view === 'daily' || view === 'weekly' || view === 'connect') ? (
+          <div className="filters">
+            <button className="chip" onClick={() => setView('home')}>→ الملخصات</button>
+          </div>
+        ) : null}
         {view === 'home' ? (
           <HomeView days={days} planPosts={plan.posts} sbState={sbState} overrides={overrides} goTo={setView} />
         ) : null}
