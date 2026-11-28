@@ -1008,10 +1008,6 @@ export default function App() {
         {view === 'connect' ? <ConnectView /> : null}
       </main>
 
-      <footer className="app-footer">
-        <p>قاعدة ثابتة: لا يُنشر أي تعليق أو بوست أو لايك بدون موافقة عبدو الصريحة على النص النهائي حرفياً. هذه اللوحة للمراجعة فقط.</p>
-        <p>البيانات من: {sbState === 'live' ? 'Supabase — KBE CRM (linkedin_interactions / linkedin_people)، حية' : sbState === 'loading' ? 'جارٍ الاتصال بـ Supabase…' : data.meta.sources.join(' · ')}</p>
-      </footer>
     </div>
   )
 }
