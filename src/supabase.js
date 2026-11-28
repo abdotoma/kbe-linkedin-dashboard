@@ -322,6 +322,128 @@ export function latestWeeklyPlan(rows) {
     .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''))
 }
 
+/* ---------- Smart Solar (separate Supabase project, Samer Smart Solar) ---------- */
+//
+// Same pattern as the KBE client above, pointed at the Smart Solar Iraq
+// CRM Supabase project and Samer's own tables there:
+//   samer_linkedin_interactions  (comments, replies, drafts, outreach)
+//   samer_linkedin_people        (company / role / location for cards)
+// Credentials come ONLY from Vite env vars (set in Vercel):
+//   VITE_SMART_SUPABASE_URL        e.g. https://kbamauyiwrmqbbwhojnx.supabase.co
+//   VITE_SMART_SUPABASE_ANON_KEY   the publishable (anon) key of that project
+// No key value is ever committed to this repo. Headers: ONLY `apikey`,
+// exactly like the KBE client.
+
+const SMART_URL = (import.meta.env.VITE_SMART_SUPABASE_URL || '').replace(/\/$/, '')
+const SMART_KEY = import.meta.env.VITE_SMART_SUPABASE_ANON_KEY || ''
+
+export const smartEnabled = Boolean(SMART_URL && SMART_KEY)
+const SMART_REST = `${SMART_URL}/rest/v1`
+
+const SMART_SELECT =
+  'id,person_id,kind,direction,post_url,post_author_name,post_text,post_text_ar,our_draft,our_draft_ar,our_final,language,status,like_done,research_notes,verification_note,approved_at,published_at,created_at'
+
+async function smartGet(path) {
+  const res = await fetch(`${SMART_REST}/${path}`, {
+    headers: { apikey: SMART_KEY, Accept: 'application/json' },
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`Smart Supabase GET ${res.status}: ${text.slice(0, 200)}`)
+  }
+  return res.json()
+}
+
+// PATCH one samer_linkedin_interactions row (status / research_notes).
+export async function patchSmartInteraction(id, patch) {
+  const res = await fetch(
+    `${SMART_REST}/samer_linkedin_interactions?id=eq.${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: {
+        apikey: SMART_KEY,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify(patch),
+    },
+  )
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`Smart Supabase PATCH ${res.status}: ${text.slice(0, 200)}`)
+  }
+  const rows = await res.json()
+  return Array.isArray(rows) ? rows[0] : rows
+}
+
+// All Smart Solar interactions (comments, replies, drafts, outreach),
+// newest first — grouped by Baghdad date by the caller, like KBE daily.
+export function fetchSmartRows() {
+  return smartGet(
+    `samer_linkedin_interactions?select=${SMART_SELECT}&order=created_at.desc&limit=300`,
+  )
+}
+
+export function fetchSmartPeople() {
+  return smartGet(
+    'samer_linkedin_people?select=id,full_name,company,role_title,location,linkedin_url&limit=300',
+  )
+}
+
+export function buildSmartPeopleMap(people) {
+  const map = {}
+  ;(people || []).forEach((p) => {
+    if (p && p.id) map[p.id] = p
+  })
+  return map
+}
+
+const SMART_STATUS = {
+  draft_pending: 'draft',
+  approved: 'approved',
+  published: 'published',
+  rejected: 'rejected',
+  no_reply_needed: 'skipped',
+  awaiting_reply: 'published',
+}
+
+export function mapSmartInteractionToItem(row, peopleById) {
+  const person = (row.person_id && peopleById[row.person_id]) || null
+  const isAr = (row.language || '').toLowerCase().startsWith('ar')
+  const rn =
+    row.research_notes && typeof row.research_notes === 'object'
+      ? row.research_notes
+      : {}
+  const sources = Array.isArray(rn.sources) ? rn.sources : []
+  const draft = row.our_final || row.our_draft || ''
+  return {
+    id: row.id,
+    sbId: row.id,
+    kind: row.kind || 'comment',
+    author: row.post_author_name || (person && person.full_name) || '—',
+    authorEn: '',
+    company: (person && person.company) || '—',
+    role: (person && person.role_title) || '',
+    location: (person && person.location) || '—',
+    topic: rn.topic || rn.summary || '',
+    link: row.post_url || '',
+    postedAgo: row.created_at ? `سُجّلت ${baghdadDateTime(row.created_at)}` : '',
+    engagement: '',
+    postText: row.post_text || '',
+    postTextAr: row.post_text_ar || row.post_text || '',
+    draftText: isAr ? row.our_draft_ar || draft : draft || row.our_draft_ar || '',
+    draftTextAr: isAr ? draft : row.our_draft_ar || '',
+    status: SMART_STATUS[row.status] || 'draft',
+    likeDone: !!row.like_done,
+    note: rn.dashboard_note || '',
+    research: rn.learned || '',
+    researchSources: sources,
+    researchNotesRaw: rn,
+    createdAt: row.created_at,
+    checkType: 'smart',
+  }
+}
+
 // Sunday–Saturday week label covering a Baghdad date, e.g.
 // "الأحد 29 تشرين الثاني – السبت 5 كانون الأول 2026".
 export function weekLabelFor(dateStr) {

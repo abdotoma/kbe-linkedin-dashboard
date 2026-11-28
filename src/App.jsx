@@ -15,6 +15,12 @@ import {
   baghdadDate,
   baghdadLabel,
   todayBaghdadLabel,
+  smartEnabled,
+  fetchSmartRows,
+  fetchSmartPeople,
+  patchSmartInteraction,
+  buildSmartPeopleMap,
+  mapSmartInteractionToItem,
 } from './supabase'
 
 const STATUS_LABELS = {
@@ -247,8 +253,11 @@ function kbeStats(days, planPosts, overrides = {}) {
   return { total: allItems.length, pending, published, planTotal: planPosts.length, planApproved, connect: data.connectQueue.counts }
 }
 
-function HomeView({ days, planPosts, sbState, overrides, goTo }) {
+function HomeView({ days, planPosts, sbState, overrides, goTo, smartDays, smartState }) {
   const s = kbeStats(days, planPosts, overrides)
+  const smartItems = (smartDays || []).flatMap((d) => d.items)
+  const smartPending = smartItems.filter((it) => it.status === 'draft').length
+  const smartPublished = smartItems.filter((it) => it.status === 'published').length
   return (
     <div>
       <div className="summary-grid">
@@ -265,10 +274,14 @@ function HomeView({ days, planPosts, sbState, overrides, goTo }) {
           <span className="summary-link">فتح ملخص KBE ←</span>
         </article>
 
-        <article className="card summary-card locked" onClick={() => goTo('smart')} role="button" tabIndex={0}>
-          <h2>🔒 ملخص Smart Solar</h2>
-          <p className="day-summary">ملف منفصل وحسّاس، يديره مارلي. سامر ممنوع يكتب أي شيء هنا — لا بيانات تُسجَّل من هذه اللوحة.</p>
-          <div className="locked-note">هذا القسم للعرض فقط، ولا يحتوي على أي بيانات من سامر. أي تسوية تخص Smart Solar تتم خارج هذه اللوحة، ولا تُسجَّل أبداً بنظام Q Production.</div>
+        <article className="card summary-card" onClick={() => goTo('smart')} role="button" tabIndex={0}>
+          <h2>☀️ ملخص Smart Solar</h2>
+          <p className="day-summary">Smart Solar Co · LinkedIn · سامر — {smartState === 'live' ? 'البيانات حية من قاعدة Smart Solar.' : 'قاعدة Smart Solar غير متصلة بعد.'}</p>
+          <div className="stats-bar">
+            <div className="stat stat-amber"><strong>{smartPending}</strong><span>مسودة بانتظار الموافقة</span></div>
+            <div className="stat stat-teal"><strong>{smartPublished}</strong><span>منشورة / مُرسلة</span></div>
+            <div className="stat"><strong>{smartItems.length}</strong><span>بطاقة إجمالاً</span></div>
+          </div>
           <span className="summary-link">فتح ملخص Smart Solar ←</span>
         </article>
       </div>
@@ -311,19 +324,41 @@ function KbeSummaryView({ days, planPosts, planWeek, sbState, overrides, goTo })
   )
 }
 
-function SmartSolarView() {
+function SmartSolarView({ days, live, smartState, smartError, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds, goTo }) {
   return (
     <div>
       <div className="week-head">
-        <h2>ملخص Smart Solar</h2>
-        <p>قسم منفصل عن KBE تماماً.</p>
+        <h2>ملخص Smart Solar — LinkedIn</h2>
+        <p>تعليقات ومسودات سامر Smart Solar من قاعدة Smart Solar، بنفس نمط عرض KBE.</p>
       </div>
-      <div className="card">
-        <div className="locked-note">
-          🔒 هذا القسم مغلق أمام سامر: ممنوع كتابة أي شيء هنا، ولا تُعرض فيه أي بيانات من هذه اللوحة.
-          ملف Smart Solar ملف منفصل وحسّاس يديره مارلي، وتسوياته لا تُسجَّل أبداً بنظام Q Production ولا تختلط ببيانات KBE.
+      {smartState === 'loading' ? (
+        <div className="live-bar live-loading">جارٍ الاتصال بقاعدة Smart Solar لجلب المسودات الحية…</div>
+      ) : smartState === 'live' ? (
+        <div className="live-bar live-ok">✓ متصل بقاعدة Smart Solar — البيانات حية</div>
+      ) : (
+        <div className="live-bar live-warn">
+          ⚠️ قاعدة Smart Solar غير متصلة. أضف VITE_SMART_SUPABASE_URL وVITE_SMART_SUPABASE_ANON_KEY في Vercel ثم أعد النشر لعرض البيانات الحية.
+          {smartError ? <div className="live-err">{smartError}</div> : null}
         </div>
-      </div>
+      )}
+      {smartState === 'live' && smartError ? (
+        <div className="live-bar live-error" role="alert">{smartError}</div>
+      ) : null}
+      {days && days.length ? (
+        <DailyView
+          days={days}
+          live={live}
+          overrides={overrides}
+          onSetStatus={onSetStatus}
+          onClearStatus={onClearStatus}
+          notes={notes}
+          onSaveNote={onSaveNote}
+          savingIds={savingIds}
+          goTo={goTo}
+        />
+      ) : smartState === 'live' ? (
+        <div className="card"><p className="day-summary">لا بطاقات بعد في جداول سامر Smart Solar.</p></div>
+      ) : null}
     </div>
   )
 }
@@ -773,6 +808,15 @@ export default function App() {
   const [sbError, setSbError] = useState('')
   const [savingIds, setSavingIds] = useState({})
 
+  // Smart Solar live data (separate Supabase project; no local fallback).
+  const [smartDays, setSmartDays] = useState(null)
+  const [smartState, setSmartState] = useState(smartEnabled ? 'loading' : 'fallback')
+  const [smartError, setSmartError] = useState('')
+  const [smartOverrides, setSmartOverrides] = useState(() => loadJson('smart-li-status', {}))
+  const [smartNotes, setSmartNotes] = useState(() => loadJson('smart-li-notes', {}))
+  const [smartSavingIds, setSmartSavingIds] = useState({})
+  const smartLive = smartState === 'live'
+
   const live = sbState === 'live'
   const days = liveDays || data.days
   const plan = livePlan || {
@@ -831,6 +875,114 @@ export default function App() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!smartEnabled) return
+    let cancelled = false
+    async function loadSmart() {
+      try {
+        const [rows, people] = await Promise.all([fetchSmartRows(), fetchSmartPeople()])
+        if (cancelled) return
+        const peopleById = buildSmartPeopleMap(people)
+        const items = rows.map((r) => mapSmartInteractionToItem(r, peopleById))
+        setSmartDays(groupDays(items))
+        setSmartState('live')
+      } catch (err) {
+        if (cancelled) return
+        console.error('Smart Supabase load failed:', err)
+        setSmartError(`خطأ الاتصال: ${err.message || err}`)
+        setSmartState('fallback')
+      }
+    }
+    loadSmart()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  function setSmartSaving(id, on) {
+    setSmartSavingIds((prev) => {
+      const next = { ...prev }
+      if (on) next[id] = true
+      else delete next[id]
+      return next
+    })
+  }
+
+  async function setSmartStatus(id, status) {
+    if (!smartLive) {
+      const next = { ...smartOverrides, [id]: status }
+      setSmartOverrides(next)
+      saveJson('smart-li-status', next)
+      return
+    }
+    setSmartSaving(id, true)
+    setSmartError('')
+    try {
+      const patch = { status }
+      if (status === 'approved') patch.approved_at = new Date().toISOString()
+      await patchSmartInteraction(id, patch)
+      setSmartDays((prev) =>
+        prev.map((d) => ({
+          ...d,
+          items: d.items.map((it) => (it.id === id ? { ...it, status } : it)),
+        })),
+      )
+    } catch (err) {
+      console.error('Smart Supabase PATCH failed:', err)
+      setSmartError(`تعذّر حفظ الموافقة في قاعدة Smart Solar — ${serverErrorText(err)}`)
+    } finally {
+      setSmartSaving(id, false)
+    }
+  }
+
+  function clearSmartStatus(id) {
+    const next = { ...smartOverrides }
+    delete next[id]
+    setSmartOverrides(next)
+    saveJson('smart-li-status', next)
+  }
+
+  async function saveSmartNote(id, text) {
+    if (!smartLive) {
+      const next = { ...smartNotes }
+      if (text) next[id] = text
+      else delete next[id]
+      setSmartNotes(next)
+      saveJson('smart-li-notes', next)
+      return
+    }
+    const stamp = todayBaghdadLabel()
+    let found = null
+    ;(smartDays || []).forEach((d) => {
+      const it = d.items.find((x) => x.id === id)
+      if (it) found = it
+    })
+    const current = (found && found.note) || ''
+    const newNote = current ? `${current}\n[${stamp}] ${text}` : `[${stamp}] ${text}`
+    setSmartSaving(id, true)
+    setSmartError('')
+    try {
+      await patchSmartInteraction(id, {
+        research_notes: { ...((found && found.researchNotesRaw) || {}), dashboard_note: newNote },
+      })
+      setSmartDays((prev) =>
+        prev.map((d) => ({
+          ...d,
+          items: d.items.map((it) =>
+            it.id === id
+              ? { ...it, note: newNote, researchNotesRaw: { ...(it.researchNotesRaw || {}), dashboard_note: newNote } }
+              : it,
+          ),
+        })),
+      )
+    } catch (err) {
+      console.error('Smart Supabase PATCH (note) failed:', err)
+      setSmartError(`تعذّر حفظ الملاحظة في قاعدة Smart Solar — ${serverErrorText(err)}`)
+    } finally {
+      setSmartSaving(id, false)
+    }
+  }
 
   function findLiveItem(id) {
     if (liveDays) {
@@ -982,7 +1134,7 @@ export default function App() {
       <nav className="tabs">
         <button className={view === 'home' ? 'tab active' : 'tab'} onClick={() => setView('home')}>🏠 الملخصات</button>
         <button className={view === 'kbe' ? 'tab active' : 'tab'} onClick={() => setView('kbe')}>📊 ملخص KBE</button>
-        <button className={view === 'smart' ? 'tab active' : 'tab'} onClick={() => setView('smart')}>🔒 ملخص Smart Solar</button>
+        <button className={view === 'smart' ? 'tab active' : 'tab'} onClick={() => setView('smart')}>☀️ ملخص Smart Solar</button>
       </nav>
 
       {/* One shared connection bar for every view (was only inside the
@@ -999,13 +1151,25 @@ export default function App() {
           </div>
         ) : null}
         {view === 'home' ? (
-          <HomeView days={days} planPosts={plan.posts} sbState={sbState} overrides={overrides} goTo={setView} />
+          <HomeView days={days} planPosts={plan.posts} sbState={sbState} overrides={overrides} goTo={setView} smartDays={smartDays} smartState={smartState} />
         ) : null}
         {view === 'kbe' ? (
           <KbeSummaryView days={days} planPosts={plan.posts} planWeek={plan} sbState={sbState} overrides={overrides} goTo={setView} />
         ) : null}
         {view === 'smart' ? (
-          <SmartSolarView />
+          <SmartSolarView
+            days={smartDays}
+            live={smartLive}
+            smartState={smartState}
+            smartError={smartError}
+            overrides={smartOverrides}
+            onSetStatus={setSmartStatus}
+            onClearStatus={clearSmartStatus}
+            notes={smartNotes}
+            onSaveNote={saveSmartNote}
+            savingIds={smartSavingIds}
+            goTo={setView}
+          />
         ) : null}
         {view === 'daily' ? (
           <DailyView
