@@ -335,7 +335,7 @@ function LiveBar({ sbState, sbError }) {
     return <div className="live-bar live-loading">جارٍ الاتصال بـ Supabase لجلب المسودات الحية…</div>
   }
   if (sbState === 'live') {
-    return <div className="live-bar live-ok">✓ متصل بـ Supabase — المسودات تأتي من قاعدة البيانات مباشرة، والموافقات تُحفظ فيها فوراً وسامر يراها.</div>
+    return <div className="live-bar live-ok">✓ متصل بـ Supabase — البيانات حية</div>
   }
   return (
     <div className="live-bar live-warn">
@@ -347,7 +347,7 @@ function LiveBar({ sbState, sbError }) {
 
 /* ---------- العرض اليومي: تنقّل متدرج شهر ← أسبوع ← يوم ← منشورات ---------- */
 
-function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
+function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds, goTo }) {
   const [filter, setFilter] = useState('all')
   // المستوى الحالي: أشهر فقط ← أسابيع الشهر ← أيام الأسبوع ← منشورات اليوم
   const [level, setLevel] = useState('months') // months | weeks | days | posts
@@ -417,8 +417,37 @@ function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, o
 
   return (
     <div>
+      <div className="crumbs">
+        <button onClick={() => goTo && goTo('home')}>الملخصات</button>
+        <span className="crumb-sep">/</span>
+        <button onClick={goMonths}>التعليقات والردود</button>
+        {level !== 'months' && month ? (
+          <>
+            <span className="crumb-sep">/</span>
+            <button onClick={goWeeks}>{monthLabelOf(month)}</button>
+          </>
+        ) : null}
+        {level !== 'months' && level !== 'weeks' && week ? (
+          <>
+            <span className="crumb-sep">/</span>
+            <button onClick={goDays}>{WEEK_NAMES[week - 1]}</button>
+          </>
+        ) : null}
+        {level === 'posts' && selectedDay ? (
+          <>
+            <span className="crumb-sep">/</span>
+            <span className="crumb-now">{selectedDay.label}</span>
+          </>
+        ) : null}
+        {level === 'months' ? <><span className="crumb-sep">/</span><span className="crumb-now">الأشهر</span></> : null}
+        {level === 'weeks' ? <><span className="crumb-sep">/</span><span className="crumb-now">الأسابيع</span></> : null}
+        {level === 'days' ? <><span className="crumb-sep">/</span><span className="crumb-now">الأيام</span></> : null}
+      </div>
+
+      <h2 className="scope-title">{scopeLabel}</h2>
+
       <div className="stats-bar">
-        <div className="stat"><strong>{counts.all}</strong><span>بطاقة — {scopeLabel}</span></div>
+        <div className="stat"><strong>{counts.all}</strong><span>بطاقات</span></div>
         <div className="stat stat-amber"><strong>{pending.length}</strong><span>بانتظار الموافقة</span></div>
         <div className="stat stat-teal"><strong>{counts.published}</strong><span>منشورة</span></div>
         <div className="stat stat-grey"><strong>{counts.skipped}</strong><span>ملغاة / مرفوضة</span></div>
@@ -430,28 +459,19 @@ function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, o
         ) : null}
       </div>
 
-      <div className="filters">
-        <button className="chip" onClick={goMonths}>التعليقات والردود</button>
-        {level !== 'months' && month ? (
-          <button className="chip" onClick={goWeeks}>{monthLabelOf(month)}</button>
-        ) : null}
-        {level !== 'months' && level !== 'weeks' && week ? (
-          <button className="chip" onClick={goDays}>{WEEK_NAMES[week - 1]}</button>
-        ) : null}
-        {level === 'posts' && selectedDay ? (
-          <span className="chip active">{selectedDay.label}</span>
-        ) : null}
-      </div>
-
       {level === 'months' ? (
         <div>
-          <div className="nav-level"><span className="nav-label">الشهر:</span></div>
-          <div className="filters">
+          <div className="level-title">اختر الشهر</div>
+          <div className="level-list">
             {months.map((m) => {
               const c = countItems(allDays.filter((d) => monthKeyOf(d.date) === m).flatMap((d) => d.items))
               return (
-                <button key={m} className="chip" onClick={() => openMonth(m)}>
-                  {monthLabelOf(m)} ({c.all} بطاقة · {c.draft} بانتظار الموافقة)
+                <button key={m} className="level-row" onClick={() => openMonth(m)}>
+                  <span>
+                    <span className="t">{monthLabelOf(m)}</span>
+                    <span className="s">{c.all} بطاقة · {c.draft} بانتظار الموافقة · {c.published} منشورة</span>
+                  </span>
+                  <span className="chev">‹</span>
                 </button>
               )
             })}
@@ -461,13 +481,17 @@ function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, o
 
       {level === 'weeks' ? (
         <div>
-          <div className="nav-level"><span className="nav-label">الأسبوع:</span></div>
-          <div className="filters">
+          <div className="level-title">اختر الأسبوع</div>
+          <div className="level-list">
             {weeksInMonth.map((w) => {
               const c = countItems(allDays.filter((d) => monthKeyOf(d.date) === month && weekOfMonth(d.date) === w).flatMap((d) => d.items))
               return (
-                <button key={w} className="chip" onClick={() => openWeek(w)}>
-                  {WEEK_NAMES[w - 1]} — {weekRangeLabel(month, w)} ({c.all} بطاقة · {c.draft} بانتظار الموافقة)
+                <button key={w} className="level-row" onClick={() => openWeek(w)}>
+                  <span>
+                    <span className="t">{WEEK_NAMES[w - 1]}</span>
+                    <span className="s">{weekRangeLabel(month, w)} · {c.all} بطاقة · {c.draft} بانتظار الموافقة</span>
+                  </span>
+                  <span className="chev">‹</span>
                 </button>
               )
             })}
@@ -477,13 +501,17 @@ function DailyView({ days, live, overrides, onSetStatus, onClearStatus, notes, o
 
       {level === 'days' ? (
         <div>
-          <div className="nav-level"><span className="nav-label">اليوم:</span></div>
-          <div className="filters day-tabs">
+          <div className="level-title">اختر اليوم</div>
+          <div className="level-list">
             {daysInWeek.map((d) => {
               const c = countItems(d.items)
               return (
-                <button key={d.date} className="chip day-tab" onClick={() => openDay(d.date)}>
-                  {dayLabel(d)} ({c.all} بطاقة · {c.draft} بانتظار الموافقة)
+                <button key={d.date} className="level-row" onClick={() => openDay(d.date)}>
+                  <span>
+                    <span className="t">{dayLabel(d)}</span>
+                    <span className="s">{c.all} بطاقة · {c.draft} بانتظار الموافقة · {c.published} منشورة</span>
+                  </span>
+                  <span className="chev">‹</span>
                 </button>
               )
             })}
@@ -947,7 +975,6 @@ export default function App() {
           <p className="subtitle">KBE Energy · حساب ABDO TARRIS · طاقة شمسية — السعودية والعراق</p>
         </div>
         <div className="header-meta">
-          <span>{sbState === 'live' ? '✓ متصل بـ Supabase — البيانات حية' : sbState === 'loading' ? 'جارٍ الاتصال بـ Supabase…' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</span>
           <a href={data.meta.profileUrl} target="_blank" rel="noreferrer">بروفايل عبدو على LinkedIn ↗</a>
         </div>
       </header>
@@ -966,9 +993,9 @@ export default function App() {
       {sbError ? <div className="live-bar live-error" role="alert">{sbError}</div> : null}
 
       <main>
-        {(view === 'daily' || view === 'weekly' || view === 'connect') ? (
-          <div className="filters">
-            <button className="chip" onClick={() => setView('home')}>→ الملخصات</button>
+        {(view === 'weekly' || view === 'connect') ? (
+          <div className="crumbs">
+            <button onClick={() => setView('home')}>الملخصات</button>
           </div>
         ) : null}
         {view === 'home' ? (
@@ -990,6 +1017,7 @@ export default function App() {
             notes={notes}
             onSaveNote={saveNote}
             savingIds={savingIds}
+            goTo={setView}
           />
         ) : null}
         {view === 'weekly' ? (
