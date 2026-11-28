@@ -1,5 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import data from './data/linkedin-data.json'
+import {
+  sbEnabled,
+  fetchDailyRows,
+  fetchWeeklyRows,
+  fetchPeople,
+  patchInteraction,
+  buildPeopleMap,
+  mapInteractionToItem,
+  groupDays,
+  mapWeeklyRow,
+  latestWeeklyPlan,
+  weekLabelFor,
+  baghdadDate,
+  baghdadLabel,
+  todayBaghdadLabel,
+} from './supabase'
 
 const STATUS_LABELS = {
   draft: { text: 'مسودة — بانتظار الموافقة', cls: 'badge-draft' },
@@ -28,6 +44,8 @@ function weekdayOrder(dateStr) {
   return (new Date(dateStr + 'T12:00:00').getDay() + 1) % 7
 }
 
+// Fallback mode only (Supabase not configured / unreachable): local
+// overrides kept in this browser, exactly as the first version did.
 function loadJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key)
@@ -62,68 +80,17 @@ function Panel({ title, cls, text, note, lang }) {
   )
 }
 
-/* ---------- إرسال الموافقات إلى سامر بالإيميل ---------- */
-/* التطبيق ثابت بلا خادم: الموافقات تُحفظ بالمتصفح فقط، وهذا الزر هو الطريقة الوحيدة لتصل إلى سامر — يبني رسالة إيميل بكل الموافقات والملاحظات. */
-
-function dailyApprovalEntries(overrides, notes) {
-  return data.days.flatMap((d) =>
-    d.items
-      .filter((it) => overrides[it.id] || notes[it.id])
-      .map((it) => ({
-        id: it.id,
-        label: `${it.author} — ${it.topic}`,
-        day: d.label,
-        status: overrides[it.id] || null,
-        note: notes[it.id] || '',
-      }))
-  )
-}
-
-function weeklyApprovalEntries(overrides, notes) {
-  return data.weeklyPlan.posts
-    .filter((p) => overrides[p.id] || notes[p.id])
-    .map((p) => ({
-      id: p.id,
-      label: `بوست ${p.number} — ${p.topic}`,
-      day: p.day,
-      status: overrides[p.id] || null,
-      note: notes[p.id] || '',
-    }))
-}
-
-function SendApprovalsButton({ entries }) {
-  if (!entries || entries.length === 0) {
-    return (
-      <button className="btn btn-send" disabled>
-        📧 لا توجد موافقات أو ملاحظات بعد
-      </button>
-    )
-  }
-  const lines = entries.map((e) => {
-    const st = e.status === 'approved' ? 'موافق ✅' : e.status === 'rejected' ? 'مرفوض ❌' : 'ملاحظة تعديل 📝'
-    let line = `• [${st}] ${e.label} — ${e.day}`
-    if (e.note) line += `\n    ملاحظة التعديل: ${e.note}`
-    return line
-  })
-  const body = `مراجعة LinkedIn من لوحة عبدو:\n\n${lines.join('\n')}\n\n— أُرسلت من لوحة مراجعة LinkedIn (KBE)`
-  const href = `mailto:abdofx2022@gmail.com?subject=${encodeURIComponent('موافقات LinkedIn من لوحة المراجعة')}&body=${encodeURIComponent(body)}`
-  return (
-    <a className="btn btn-send" href={href}>
-      📧 أرسل الموافقات لسامر ({entries.length})
-    </a>
-  )
-}
-
-function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote, onSaveNote }) {
+function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote, onSaveNote, live, saving }) {
   const status = statusOverride || item.status
   const [noteDraft, setNoteDraft] = useState(editNote || '')
   const [savedMsg, setSavedMsg] = useState(false)
   const isDraft = item.status === 'draft'
 
   function saveNote() {
+    if (!noteDraft.trim()) return
     onSaveNote(item.id, noteDraft.trim())
     setSavedMsg(true)
-    setTimeout(() => setSavedMsg(false), 2500)
+    setTimeout(() => setSavedMsg(false), 4000)
   }
 
   return (
@@ -151,8 +118,12 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
 
       <div className="card-info">
         <span>{item.postedAgo}</span>
-        <span>·</span>
-        <span>{item.engagement}</span>
+        {item.engagement ? (
+          <>
+            <span>·</span>
+            <span>{item.engagement}</span>
+          </>
+        ) : null}
         {item.link ? (
           <>
             <span>·</span>
@@ -182,10 +153,10 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
       <div className="card-actions">
         {isDraft ? (
           <>
-            <button className="btn btn-approve" onClick={() => onSetStatus(item.id, 'approved')} disabled={status === 'approved'}>
+            <button className="btn btn-approve" onClick={() => onSetStatus(item.id, 'approved')} disabled={status === 'approved' || saving}>
               ✓ أوافق على هذه المسودة
             </button>
-            <button className="btn btn-reject" onClick={() => onSetStatus(item.id, 'rejected')} disabled={status === 'rejected'}>
+            <button className="btn btn-reject" onClick={() => onSetStatus(item.id, 'rejected')} disabled={status === 'rejected' || saving}>
               ✕ أرفضها
             </button>
           </>
@@ -195,7 +166,12 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
             إعادة تعيين الحالة
           </button>
         ) : null}
-        <span className="publish-note">بعد الموافقة اضغط زر «أرسل الموافقات لسامر» بالأعلى لإرسالها إليه بالإيميل — النشر على LinkedIn يتم فقط بعد موافقتك، ويقوم به سامر.</span>
+        {saving ? <span className="publish-note">جارٍ الحفظ في Supabase…</span> : null}
+        <span className="publish-note">
+          {live
+            ? 'الموافقة تُحفظ في Supabase فوراً — سامر يراها وينشر على LinkedIn بعدها. لا يُنشر أي شيء من هنا.'
+            : 'الموافقة هنا محلية فقط (تُحفظ بهذا المتصفح) — Supabase غير متصل. النشر على LinkedIn يتم فقط بعد موافقتك، ويقوم به سامر.'}
+        </span>
       </div>
 
       <div className="edit-note">
@@ -207,10 +183,14 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
             onChange={(e) => setNoteDraft(e.target.value)}
             placeholder="مثال: اختصرها، غيّر السؤال، أضف تهنئة…"
           />
-          <button className="btn btn-save" onClick={saveNote}>حفظ الملاحظة</button>
+          <button className="btn btn-save" onClick={saveNote} disabled={saving}>حفظ الملاحظة</button>
         </div>
         {editNote ? <div className="saved-note">📝 ملاحظة التعديل المطلوبة: {editNote}</div> : null}
-        {savedMsg ? <div className="saved-ok">تم حفظ الملاحظة — اضغط زر «أرسل الموافقات لسامر» بالأعلى لإرسالها إلى سامر ليطبّقها.</div> : null}
+        {savedMsg ? (
+          <div className="saved-ok">
+            {live ? 'تم حفظ الملاحظة في Supabase — سامر يراها ويطبّقها.' : 'تم حفظ الملاحظة بهذا المتصفح — أخبر سامر بها ليطبّقها.'}
+          </div>
+        ) : null}
       </div>
     </article>
   )
@@ -218,22 +198,22 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
 
 /* ---------- الملخصات ---------- */
 
-function kbeStats(overrides) {
-  const allItems = data.days.flatMap((d) => d.items)
-  const pending = allItems.filter((it) => (overrides[it.id] || it.status) === 'draft').length
-  const published = allItems.filter((it) => (overrides[it.id] || it.status) === 'published').length
-  const planApproved = data.weeklyPlan.posts.filter((p) => (overrides[p.id] || p.status) === 'approved').length
-  return { total: allItems.length, pending, published, planTotal: data.weeklyPlan.posts.length, planApproved, connect: data.connectQueue.counts }
+function kbeStats(days, planPosts) {
+  const allItems = days.flatMap((d) => d.items)
+  const pending = allItems.filter((it) => it.status === 'draft').length
+  const published = allItems.filter((it) => it.status === 'published').length
+  const planApproved = planPosts.filter((p) => p.status === 'approved').length
+  return { total: allItems.length, pending, published, planTotal: planPosts.length, planApproved, connect: data.connectQueue.counts }
 }
 
-function HomeView({ overrides, goTo }) {
-  const s = kbeStats(overrides)
+function HomeView({ days, planPosts, live, goTo }) {
+  const s = kbeStats(days, planPosts)
   return (
     <div>
       <div className="summary-grid">
         <article className="card summary-card" onClick={() => goTo('kbe')} role="button" tabIndex={0}>
           <h2>📊 ملخص KBE</h2>
-          <p className="day-summary">KBE Energy · LinkedIn · حساب ABDO TARRIS — البيانات من شغل سامر (المسودات، الخطة الأسبوعية، قائمة الإضافة).</p>
+          <p className="day-summary">KBE Energy · LinkedIn · حساب ABDO TARRIS — {live ? 'البيانات حية من Supabase (مسودات، خطة، موافقات).' : 'البيانات من الملف المحلي — Supabase غير متصل.'}</p>
           <div className="stats-bar">
             <div className="stat stat-amber"><strong>{s.pending}</strong><span>مسودة بانتظار الموافقة</span></div>
             <div className="stat stat-teal"><strong>{s.published}</strong><span>تعليق منشور</span></div>
@@ -256,13 +236,13 @@ function HomeView({ overrides, goTo }) {
   )
 }
 
-function KbeSummaryView({ overrides, goTo }) {
-  const s = kbeStats(overrides)
+function KbeSummaryView({ days, planPosts, planWeek, live, goTo }) {
+  const s = kbeStats(days, planPosts)
   return (
     <div>
       <div className="week-head">
         <h2>ملخص KBE — LinkedIn</h2>
-        <p>كل الأرقام هنا من بيانات KBE فقط (مسودات التعليقات، الخطة الأسبوعية، قائمة الإضافة). آخر تحديث للبيانات: {data.meta.updatedAt}</p>
+        <p>كل الأرقام هنا من بيانات KBE فقط (مسودات التعليقات، الخطة الأسبوعية، قائمة الإضافة). {live ? 'المصدر: Supabase مباشرة — البيانات حية.' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</p>
       </div>
       <div className="stats-bar">
         <div className="stat"><strong>{s.total}</strong><span>بطاقة تعليق إجمالاً</span></div>
@@ -280,7 +260,7 @@ function KbeSummaryView({ overrides, goTo }) {
       </div>
       <div className="how-box">
         <strong>الخطة الأسبوعية الحالية:</strong>
-        <p>{data.weeklyPlan.week} — {data.weeklyPlan.summary}</p>
+        <p>{planWeek.week} — {planWeek.summary}</p>
       </div>
     </div>
   )
@@ -303,12 +283,29 @@ function SmartSolarView() {
   )
 }
 
-/* ---------- العرض اليومي: شهر ← أسبوع ← أيام السبت إلى الخميس ---------- */
+/* ---------- شريط حالة الاتصال بـ Supabase ---------- */
 
-function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }) {
+function LiveBar({ sbState, sbError }) {
+  if (sbState === 'loading') {
+    return <div className="live-bar live-loading">جارٍ الاتصال بـ Supabase لجلب المسودات الحية…</div>
+  }
+  if (sbState === 'live') {
+    return <div className="live-bar live-ok">✓ متصل بـ Supabase — المسودات تأتي من قاعدة البيانات مباشرة، والموافقات تُحفظ فيها فوراً وسامر يراها.</div>
+  }
+  return (
+    <div className="live-bar live-warn">
+      ⚠️ Supabase غير متصل — تُعرض البيانات المحلية (ملف 28 تشرين الثاني). أضف مفتاح Supabase في Vercel (VITE_SUPABASE_URL وVITE_SUPABASE_ANON_KEY) ثم أعد النشر لعرض البيانات الحية.
+      {sbError ? <div className="live-err">{sbError}</div> : null}
+    </div>
+  )
+}
+
+/* ---------- العرض اليومي: شهر ← أسبوع ← يوم واحد ---------- */
+
+function DailyView({ days, live, sbState, sbError, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
   const [filter, setFilter] = useState('all')
 
-  const allDays = data.days
+  const allDays = days
   const latestDate = useMemo(() => [...allDays].sort((a, b) => a.date.localeCompare(b.date)).pop()?.date, [allDays])
 
   const months = useMemo(() => {
@@ -348,10 +345,10 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
   const pending = dayItems.filter((it) => (overrides[it.id] || it.status) === 'draft')
 
   function firstDayOf(monthKey, weekNum) {
-    const days = allDays
+    const ds = allDays
       .filter((d) => monthKeyOf(d.date) === monthKey && weekOfMonth(d.date) === weekNum)
       .sort((a, b) => weekdayOrder(a.date) - weekdayOrder(b.date))
-    return days.length ? days[0].date : null
+    return ds.length ? ds[0].date : null
   }
 
   function pickMonth(m) {
@@ -369,6 +366,8 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
 
   return (
     <div>
+      <LiveBar sbState={sbState} sbError={sbError} />
+
       <div className="stats-bar">
         <div className="stat"><strong>{counts.all}</strong><span>بطاقة بهذا اليوم</span></div>
         <div className="stat stat-amber"><strong>{pending.length}</strong><span>بانتظار الموافقة</span></div>
@@ -378,14 +377,9 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
         <div className="stat"><strong>{data.dailyLimits.publishedPerDay}</strong><span>حد المنشورات اليومي</span></div>
       </div>
 
-      <div className="send-bar">
-        <SendApprovalsButton entries={dailyApprovalEntries(overrides, notes)} />
-        <span className="send-hint">اضغط الزر بعد كل موافقة أو ملاحظة، فيُرسل كل شيء إلى سامر بالإيميل فوراً — وإلا فلن يرى موافقاتك.</span>
-      </div>
-
       <div className="how-box">
         <strong>كيف تتم التعديلات؟</strong>
-        <p>اكتب ملاحظة التعديل تحت أي مسودة، ثم اضغط زر «أرسل الموافقات لسامر» بالأعلى — فيرسل موافقاتك وملاحظاتك إلى سامر بالإيميل، فيطبّقها ويعيد النشر. لا يُنشر أي شيء على LinkedIn من هنا.</p>
+        <p>المسودات تأتي من Supabase مباشرة — كل فحص صباحي أو مسائي يضيف سامر مسوداته هناك فتظهر هنا دون أي تحديث يدوي. اضغط «أوافق» أو «أرفض» أو اكتب ملاحظة تعديل تحت أي مسودة: تُحفظ في Supabase فوراً، وسامر يراها وينشر على LinkedIn. لا يُنشر أي شيء من هنا.</p>
       </div>
 
       <div className="nav-level">
@@ -450,6 +444,8 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
                 onClearStatus={onClearStatus}
                 editNote={notes[it.id]}
                 onSaveNote={onSaveNote}
+                live={live}
+                saving={!!savingIds[it.id]}
               />
             ))}
         </section>
@@ -460,19 +456,16 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
   )
 }
 
-function WeeklyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }) {
+function WeeklyView({ plan, live, sbState, sbError, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
   return (
     <div>
+      <LiveBar sbState={sbState} sbError={sbError} />
       <div className="week-head">
-        <h2>الخطة الأسبوعية — {data.weeklyPlan.week}</h2>
-        <p>{data.weeklyPlan.summary}</p>
-        <p className="week-meta">أُعدّت بتاريخ {data.weeklyPlan.preparedOn} · كل البوستات بالإنجليزي · مسودات للموافقة بالأرقام (1، 2، 3)</p>
+        <h2>الخطة الأسبوعية — {plan.week}</h2>
+        <p>{plan.summary}</p>
+        <p className="week-meta">أُعدّت بتاريخ {plan.preparedOn} · كل البوستات بالإنجليزي · مسودات للموافقة بالأرقام (1، 2، 3)</p>
       </div>
-      <div className="send-bar">
-        <SendApprovalsButton entries={weeklyApprovalEntries(overrides, notes)} />
-        <span className="send-hint">اضغط الزر بعد كل موافقة أو ملاحظة، فيُرسل كل شيء إلى سامر بالإيميل فوراً — وإلا فلن يرى موافقاتك.</span>
-      </div>
-      {data.weeklyPlan.posts.map((post) => {
+      {plan.posts.map((post) => {
         const status = overrides[post.id] || post.status
         return (
           <article key={post.id} className="card week-card">
@@ -497,7 +490,7 @@ function WeeklyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }
 
             {post.slides && post.slides.length > 0 ? (
               <div className="slides">
-                <div className="slides-title">الشرائح (5):</div>
+                <div className="slides-title">الشرائح ({post.slides.length}):</div>
                 {post.slides.map((s, i) => (
                   <div key={i} className="slide">
                     <strong>شريحة {i + 1}</strong>
@@ -509,29 +502,37 @@ function WeeklyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }
             ) : null}
 
             {post.visual ? <div className="item-note">🖼️ {post.visual}</div> : null}
-            <div className="tags-block">
-              <div><strong>الهاشتاغات المقترحة:</strong> <span dir="ltr">{post.hashtags}</span></div>
-              <div><strong>الكلمات المفتاحية للبحث:</strong> {post.keywords}</div>
-            </div>
-            <div className="item-research">🔍 المصادر: {post.sources}</div>
+            {post.hashtags ? (
+              <div className="tags-block">
+                <div><strong>الهاشتاغات المقترحة:</strong> <span dir="ltr">{post.hashtags}</span></div>
+                {post.keywords ? <div><strong>الكلمات المفتاحية للبحث:</strong> {post.keywords}</div> : null}
+              </div>
+            ) : null}
+            {post.sources ? <div className="item-research">🔍 المصادر: {post.sources}</div> : null}
 
             <div className="card-actions">
-              <button className="btn btn-approve" onClick={() => onSetStatus(post.id, 'approved')} disabled={status === 'approved'}>
+              <button className="btn btn-approve" onClick={() => onSetStatus(post.id, 'approved')} disabled={status === 'approved' || !!savingIds[post.id]}>
                 ✓ أوافق على بوست {post.number}
               </button>
-              <button className="btn btn-reject" onClick={() => onSetStatus(post.id, 'rejected')} disabled={status === 'rejected'}>
+              <button className="btn btn-reject" onClick={() => onSetStatus(post.id, 'rejected')} disabled={status === 'rejected' || !!savingIds[post.id]}>
                 ✕ أرفضه
               </button>
               {overrides[post.id] ? (
                 <button className="btn btn-reset" onClick={() => onClearStatus(post.id)}>إعادة تعيين الحالة</button>
               ) : null}
-              <span className="publish-note">النشر يتم فقط بعد موافقتك على النص النهائي حرفياً.</span>
+              {savingIds[post.id] ? <span className="publish-note">جارٍ الحفظ في Supabase…</span> : null}
+              <span className="publish-note">
+                {live
+                  ? 'الموافقة تُحفظ في Supabase فوراً — سامر يراها. النشر يتم فقط بعد موافقتك على النص النهائي حرفياً.'
+                  : 'الموافقة هنا محلية فقط (تُحفظ بهذا المتصفح) — Supabase غير متصل. النشر يتم فقط بعد موافقتك على النص النهائي حرفياً.'}
+              </span>
             </div>
 
             <div className="edit-note">
               <label>اطلب تعديلاً على هذا البوست:</label>
-              <EditNoteInput id={post.id} value={notes[post.id] || ''} onSave={onSaveNote} />
+              <EditNoteInput id={post.id} value={notes[post.id] || ''} onSave={onSaveNote} live={live} saving={!!savingIds[post.id]} />
               {notes[post.id] ? <div className="saved-note">📝 ملاحظة التعديل المطلوبة: {notes[post.id]}</div> : null}
+              {post.note ? <div className="item-note">📌 {post.note}</div> : null}
             </div>
           </article>
         )
@@ -540,16 +541,20 @@ function WeeklyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }
   )
 }
 
-function EditNoteInput({ id, value, onSave }) {
+function EditNoteInput({ id, value, onSave, live, saving }) {
   const [text, setText] = useState(value)
   const [savedMsg, setSavedMsg] = useState(false)
   return (
     <div>
       <div className="edit-row">
         <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="مثال: غيّر العنوان، أضف هاشتاغ، اختصر الشريحة 3…" />
-        <button className="btn btn-save" onClick={() => { onSave(id, text.trim()); setSavedMsg(true); setTimeout(() => setSavedMsg(false), 2500) }}>حفظ الملاحظة</button>
+        <button className="btn btn-save" onClick={() => { if (!text.trim()) return; onSave(id, text.trim()); setSavedMsg(true); setTimeout(() => setSavedMsg(false), 4000) }} disabled={saving}>حفظ الملاحظة</button>
       </div>
-      {savedMsg ? <div className="saved-ok">تم حفظ الملاحظة — اضغط زر «أرسل الموافقات لسامر» بالأعلى لإرسالها إلى سامر ليطبّقها.</div> : null}
+      {savedMsg ? (
+        <div className="saved-ok">
+          {live ? 'تم حفظ الملاحظة في Supabase — سامر يراها ويطبّقها.' : 'تم حفظ الملاحظة بهذا المتصفح — أخبر سامر بها ليطبّقها.'}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -652,21 +657,176 @@ function ConnectView() {
 
 export default function App() {
   const [view, setView] = useState('home')
+  // Fallback-only local overrides (used only when Supabase is unreachable).
   const [overrides, setOverrides] = useState(() => loadJson('kbe-li-status', {}))
   const [notes, setNotes] = useState(() => loadJson('kbe-li-notes', {}))
 
-  function setStatus(id, status) {
+  // Live Supabase data (null = not loaded / fallback to the JSON file).
+  const [liveDays, setLiveDays] = useState(null)
+  const [livePlan, setLivePlan] = useState(null)
+  const [sbState, setSbState] = useState(sbEnabled ? 'loading' : 'fallback')
+  const [sbError, setSbError] = useState('')
+  const [savingIds, setSavingIds] = useState({})
+
+  const live = sbState === 'live'
+  const days = liveDays || data.days
+  const plan = livePlan || {
+    week: data.weeklyPlan.week,
+    summary: data.weeklyPlan.summary,
+    preparedOn: data.weeklyPlan.preparedOn,
+    posts: data.weeklyPlan.posts,
+  }
+
+  useEffect(() => {
+    if (!sbEnabled) return
+    let cancelled = false
+    async function load() {
+      try {
+        const [dailyRows, weeklyRows, people] = await Promise.all([
+          fetchDailyRows(),
+          fetchWeeklyRows(),
+          fetchPeople(),
+        ])
+        if (cancelled) return
+        const peopleMap = buildPeopleMap(people)
+        const items = dailyRows.map((r) => mapInteractionToItem(r, peopleMap))
+        setLiveDays(groupDays(items))
+        const planRows = latestWeeklyPlan(weeklyRows)
+        const extras = data.weeklyExtras || {}
+        const posts = planRows.map((r, i) => ({
+          ...mapWeeklyRow(r, i, extras[r.id] || {}),
+          note: r.notes || '',
+        }))
+        const lastDate = planRows.length
+          ? baghdadDate(planRows[planRows.length - 1].created_at)
+          : null
+        const types = [...new Set(posts.map((p) => p.type))].join('، ')
+        // The plan's week comes from the posts' own days (Sun 29 Nov – Sat 5 Dec),
+        // not from the day the plan was prepared.
+        const maxDayDate = posts.reduce(
+          (max, p) => (p.dayDate && (!max || p.dayDate > max) ? p.dayDate : max),
+          null,
+        )
+        setLivePlan({
+          week: maxDayDate ? weekLabelFor(maxDayDate) : data.weeklyPlan.week,
+          summary: `${posts.length} بوستات: ${types} — كلها بالإنجليزي، مسودات للموافقة.`,
+          preparedOn: lastDate ? baghdadLabel(lastDate) : data.weeklyPlan.preparedOn,
+          posts,
+        })
+        setSbState('live')
+      } catch (err) {
+        if (cancelled) return
+        console.error('Supabase load failed, using local data:', err)
+        setSbError(`خطأ الاتصال: ${err.message || err}`)
+        setSbState('fallback')
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  function findLiveItem(id) {
+    if (liveDays) {
+      for (const d of liveDays) {
+        const it = d.items.find((x) => x.id === id)
+        if (it) return { kind: 'day', item: it }
+      }
+    }
+    if (livePlan) {
+      const p = livePlan.posts.find((x) => x.id === id)
+      if (p) return { kind: 'plan', item: p }
+    }
+    return null
+  }
+
+  function setSaving(id, on) {
+    setSavingIds((prev) => {
+      const next = { ...prev }
+      if (on) next[id] = true
+      else delete next[id]
+      return next
+    })
+  }
+
+  async function setStatus(id, status) {
+    const found = live ? findLiveItem(id) : null
+    if (found) {
+      setSaving(id, true)
+      setSbError('')
+      try {
+        const patch = { status }
+        if (status === 'approved') patch.approved_at = new Date().toISOString()
+        await patchInteraction(id, patch)
+        if (found.kind === 'day') {
+          setLiveDays((prev) =>
+            prev.map((d) => ({
+              ...d,
+              items: d.items.map((it) => (it.id === id ? { ...it, status } : it)),
+            })),
+          )
+        } else {
+          setLivePlan((prev) =>
+            prev
+              ? { ...prev, posts: prev.posts.map((p) => (p.id === id ? { ...p, status } : p)) }
+              : prev,
+          )
+        }
+      } catch (err) {
+        console.error('Supabase PATCH failed:', err)
+        setSbError('تعذّر حفظ الموافقة في Supabase — تحقق من الاتصال وحاول مجدداً.')
+      } finally {
+        setSaving(id, false)
+      }
+      return
+    }
+    // Fallback mode: local override only.
     const next = { ...overrides, [id]: status }
     setOverrides(next)
     saveJson('kbe-li-status', next)
   }
+
   function clearStatus(id) {
     const next = { ...overrides }
     delete next[id]
     setOverrides(next)
     saveJson('kbe-li-status', next)
   }
-  function saveNote(id, text) {
+
+  async function saveNote(id, text) {
+    const found = live ? findLiveItem(id) : null
+    if (found) {
+      setSaving(id, true)
+      setSbError('')
+      const stamp = todayBaghdadLabel()
+      const current = found.item.note || ''
+      const newNotes = current ? `${current}\n[${stamp}] ${text}` : `[${stamp}] ${text}`
+      try {
+        await patchInteraction(id, { notes: newNotes })
+        if (found.kind === 'day') {
+          setLiveDays((prev) =>
+            prev.map((d) => ({
+              ...d,
+              items: d.items.map((it) => (it.id === id ? { ...it, note: newNotes } : it)),
+            })),
+          )
+        } else {
+          setLivePlan((prev) =>
+            prev
+              ? { ...prev, posts: prev.posts.map((p) => (p.id === id ? { ...p, note: newNotes } : p)) }
+              : prev,
+          )
+        }
+      } catch (err) {
+        console.error('Supabase PATCH (note) failed:', err)
+        setSbError('تعذّر حفظ الملاحظة في Supabase — تحقق من الاتصال وحاول مجدداً.')
+      } finally {
+        setSaving(id, false)
+      }
+      return
+    }
+    // Fallback mode: local note only.
     const next = { ...notes }
     if (text) next[id] = text
     else delete next[id]
@@ -682,7 +842,7 @@ export default function App() {
           <p className="subtitle">KBE Energy · حساب ABDO TARRIS · طاقة شمسية — السعودية والعراق</p>
         </div>
         <div className="header-meta">
-          <span>آخر تحديث للبيانات: {data.meta.updatedAt}</span>
+          <span>{live ? '✓ متصل بـ Supabase — البيانات حية' : `آخر تحديث للبيانات المحلية: ${data.meta.updatedAt}`}</span>
           <a href={data.meta.profileUrl} target="_blank" rel="noreferrer">بروفايل عبدو على LinkedIn ↗</a>
         </div>
       </header>
@@ -698,26 +858,48 @@ export default function App() {
 
       <main>
         {view === 'home' ? (
-          <HomeView overrides={overrides} goTo={setView} />
+          <HomeView days={days} planPosts={plan.posts} live={live} goTo={setView} />
         ) : null}
         {view === 'kbe' ? (
-          <KbeSummaryView overrides={overrides} goTo={setView} />
+          <KbeSummaryView days={days} planPosts={plan.posts} planWeek={plan} live={live} goTo={setView} />
         ) : null}
         {view === 'smart' ? (
           <SmartSolarView />
         ) : null}
         {view === 'daily' ? (
-          <DailyView overrides={overrides} onSetStatus={setStatus} onClearStatus={clearStatus} notes={notes} onSaveNote={saveNote} />
+          <DailyView
+            days={days}
+            live={live}
+            sbState={sbState}
+            sbError={sbError}
+            overrides={overrides}
+            onSetStatus={setStatus}
+            onClearStatus={clearStatus}
+            notes={notes}
+            onSaveNote={saveNote}
+            savingIds={savingIds}
+          />
         ) : null}
         {view === 'weekly' ? (
-          <WeeklyView overrides={overrides} onSetStatus={setStatus} onClearStatus={clearStatus} notes={notes} onSaveNote={saveNote} />
+          <WeeklyView
+            plan={plan}
+            live={live}
+            sbState={sbState}
+            sbError={sbError}
+            overrides={overrides}
+            onSetStatus={setStatus}
+            onClearStatus={clearStatus}
+            notes={notes}
+            onSaveNote={saveNote}
+            savingIds={savingIds}
+          />
         ) : null}
         {view === 'connect' ? <ConnectView /> : null}
       </main>
 
       <footer className="app-footer">
         <p>قاعدة ثابتة: لا يُنشر أي تعليق أو بوست أو لايك بدون موافقة عبدو الصريحة على النص النهائي حرفياً. هذه اللوحة للمراجعة فقط.</p>
-        <p>البيانات من: {data.meta.sources.join(' · ')}</p>
+        <p>البيانات من: {live ? 'Supabase — KBE CRM (linkedin_interactions / linkedin_people)، حية' : data.meta.sources.join(' · ')}</p>
       </footer>
     </div>
   )

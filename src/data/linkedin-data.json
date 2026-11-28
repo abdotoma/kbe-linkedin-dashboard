@@ -10,15 +10,18 @@
       "لا نشر ولا تعليق ولا رد ولا لايك بدون موافقة عبدو الصريحة على النص النهائي حرفياً.",
       "الحد اليومي: 5 مسودات تعليق كحد أقصى، و3 تعليقات منشورة كحد أقصى.",
       "التعليق بلغة البوست؛ على بوست إنجاز يُهنَّأ أولاً ولا يُسأل سؤال تقني.",
-      "الموافقة هنا محلية فقط (تُحفظ بالمتصفح) ولا تنشر شيئاً على LinkedIn."
+      "المسودات والموافقات في Supabase (KBE CRM): الموافقة هنا تُحفظ فوراً وسامر يراها."
     ],
     "sources": [
-      "سجل سامر المحلي: ~/workspace/samer-linkedin-db/README.md",
-      "الخطة الأسبوعية: ~/workspace/samer-linkedin-db/KBE_LinkedIn_Weekly_Plan_2026-11-28.pdf",
+      "Supabase — KBE CRM: linkedin_interactions (المسودات والموافقات) و linkedin_people (الأشخاص).",
+      "الملف المحلي احتياط فقط عند انقطاع Supabase: ~/workspace/samer-linkedin-db/README.md",
       "قائمة الإضافة: ~/workspace/samer-linkedin-db/linkedin-connect-queue.md"
     ]
   },
-  "dailyLimits": { "draftsPerDay": 5, "publishedPerDay": 3 },
+  "dailyLimits": {
+    "draftsPerDay": 5,
+    "publishedPerDay": 3
+  },
   "days": [
     {
       "date": "2026-11-28",
@@ -68,8 +71,7 @@
           "likeDone": false,
           "note": "النص هنا هو تعليق البوست فقط؛ الوثيقة المرفقة من 10 صفحات لم تُنسخ حرفياً.",
           "research": "الشركة مؤكدة — Tesmec السعودية بالرياض من 2010 (tesmec.com). المحطة 3 غيغاواط غير مسمّاة بالبوست فالمسودة لم تسمّها. الأرقام (496 كم، 192 م/ساعة) هي أرقام البوست نفسه."
-        }
-,
+        },
         {
           "id": "2026-11-28-3",
           "kind": "comment",
@@ -164,8 +166,7 @@
           "research": "ريها من فريق solarVis؛ دورها الدقيق غير متحقق فلم يُذكر. solarVis منصة تصميم PV متكاملة (تخطيط 3D، تحليل تظليل، نمذجة إنتاج، SLD)."
         }
       ]
-    }
-,
+    },
     {
       "date": "2026-11-26",
       "label": "الخميس 26 تشرين الثاني 2026",
@@ -259,8 +260,7 @@
           "research": "الهوية والعنوان من البوست نفسه فقط؛ ادعاء «1.3 GW Solar PV» بالعنوان لم يُتحقق بشكل مستقل ولم يُكرَّر بالمسودة."
         }
       ]
-    }
-,
+    },
     {
       "date": "2026-11-25",
       "label": "الأربعاء 25 تشرين الثاني 2026",
@@ -469,8 +469,7 @@
         }
       ]
     }
-  ]
-,
+  ],
   "weeklyPlan": {
     "week": "الأحد 29 تشرين الثاني – السبت 5 كانون الأول 2026",
     "preparedOn": "2026-11-28",
@@ -487,11 +486,26 @@
         "textEn": "A battery can die on paper years before it dies in real life.\n\nA BESS is sold in MWh on day one. Its value is measured in MWh at year 10 and year 15 - and if the contract doesn't define usable energy at those dates, at the site's real temperature, the battery 'expires' on paper while it still works.\n\nIn Gulf heat the gap matters: LFP cells quoted at around 80% health after 6,000 cycles were tested at 25°C, and at 45°C and above, degradation can run 30-50% faster.\n\nSwipe through for the three things I'd pin down before signing - and if you've lived through a degradation dispute, what did the contract miss?",
         "textAr": "البطارية ممكن تموت على الورق قبل ما تموت بالواقع بسنين.\n\nالتخزين بينباع بالميغاواط ساعة باليوم الأول. لكن قيمته بتنقاس بالميغاواط ساعة بالسنة العاشرة والسنة 15 — وإذا العقد ما حدّد الطاقة القابلة للاستخدام بهالتواريخ، على حرارة الموقع الحقيقية، البطارية «بتنتهي» على الورق بينما هي لسا شغالة.\n\nوبحرارة الخليج الفرق بيفرق: خلايا LFP اللي بتنذكر بنسبة صحة نحو 80% بعد 6,000 دورة انفحصت على 25 درجة، وبحرارة 45 درجة وفوق التدهور ممكن يصير أسرع بنسبة 30–50%.\n\nمرّر لتشوف الثلاث شغلات اللي بثبّتها قبل التوقيع — وإذا مرقت بتجربة نزاع على تدهور، شو كان ناقص بالعقد؟",
         "slides": [
-          { "en": "Your battery can die on paper years before it dies in real life. In Gulf heat, the contract matters more than the datasheet.", "ar": "بطاريتك ممكن تموت على الورق قبل ما تموت بالواقع بسنين. بحرارة الخليج، العقد أهم من ورقة البيانات." },
-          { "en": "A BESS is sold in MWh on day one. Its value is measured in MWh at year 10 and year 15. If the contract doesn't define usable energy at those dates, at the site's real temperature, the battery 'expires' on paper while it still works.", "ar": "التخزين بينباع بالميغاواط ساعة باليوم الأول. قيمته بتنقاس بالميغاواط ساعة بالسنة العاشرة والسنة 15. إذا العقد ما حدّد الطاقة القابلة للاستخدام بهالتواريخ، على حرارة الموقع الحقيقية، البطارية «بتنتهي» على الورق بينما هي لسا شغالة." },
-          { "en": "Heat is the accelerator. LFP cells are often quoted at around 80% state of health after 6,000 cycles - at 25°C in a lab. At 45°C and above, degradation can run 30-50% faster. The cooling load alone changes the economics.", "ar": "الحرارة هي المسرّع. خلايا LFP غالباً بتنذكر بنسبة صحة نحو 80% بعد 6,000 دورة — على 25 درجة بالمختبر. بحرارة 45 درجة وفوق، التدهور ممكن يصير أسرع بنسبة 30–50%. حمل التبريد لحاله بيغيّر الاقتصاديات." },
-          { "en": "Three things to pin down before you sign: 1) A capacity measurement protocol - how and when usable energy is tested. 2) Who pays for augmentation when capacity fades. 3) A warranty tested on throughput (MWh delivered), not just cycles - calendar ageing dominates in a hot climate.", "ar": "ثلاث شغلات ثبّتها قبل التوقيع: 1) بروتوكول قياس السعة — كيف وإيمتى بتنفحص الطاقة القابلة للاستخدام. 2) مين بيدفع ثمن التعزيز لما السعة بتتراجع. 3) ضمان يُختبر على الإنتاجية (ميغاواط ساعة مسلَّمة)، مش بس على الدورات — لأن التقادم الزمني هو الغالب بالمناخ الحار." },
-          { "en": "The standards are catching up. GSO has adopted IEC 62933 parts, and SASO made IEC 62933-5-2 mandatory in 2026, with high-temperature cycle-life testing for imported systems. The question for any project: was the contract written for the desert, or for the datasheet?", "ar": "المعايير عم تلحق. منظمة التقييس الخليجية اعتمدت أجزاء من IEC 62933، والهيئة السعودية للمواصفات جعلت IEC 62933-5-2 إلزامياً بعام 2026، مع اختبار عمر دورة بدرجات حرارة عالية للأنظمة المستوردة. السؤال لأي مشروع: هل العقد انكتب للصحراء، أو لورقة البيانات؟" }
+          {
+            "en": "Your battery can die on paper years before it dies in real life. In Gulf heat, the contract matters more than the datasheet.",
+            "ar": "بطاريتك ممكن تموت على الورق قبل ما تموت بالواقع بسنين. بحرارة الخليج، العقد أهم من ورقة البيانات."
+          },
+          {
+            "en": "A BESS is sold in MWh on day one. Its value is measured in MWh at year 10 and year 15. If the contract doesn't define usable energy at those dates, at the site's real temperature, the battery 'expires' on paper while it still works.",
+            "ar": "التخزين بينباع بالميغاواط ساعة باليوم الأول. قيمته بتنقاس بالميغاواط ساعة بالسنة العاشرة والسنة 15. إذا العقد ما حدّد الطاقة القابلة للاستخدام بهالتواريخ، على حرارة الموقع الحقيقية، البطارية «بتنتهي» على الورق بينما هي لسا شغالة."
+          },
+          {
+            "en": "Heat is the accelerator. LFP cells are often quoted at around 80% state of health after 6,000 cycles - at 25°C in a lab. At 45°C and above, degradation can run 30-50% faster. The cooling load alone changes the economics.",
+            "ar": "الحرارة هي المسرّع. خلايا LFP غالباً بتنذكر بنسبة صحة نحو 80% بعد 6,000 دورة — على 25 درجة بالمختبر. بحرارة 45 درجة وفوق، التدهور ممكن يصير أسرع بنسبة 30–50%. حمل التبريد لحاله بيغيّر الاقتصاديات."
+          },
+          {
+            "en": "Three things to pin down before you sign: 1) A capacity measurement protocol - how and when usable energy is tested. 2) Who pays for augmentation when capacity fades. 3) A warranty tested on throughput (MWh delivered), not just cycles - calendar ageing dominates in a hot climate.",
+            "ar": "ثلاث شغلات ثبّتها قبل التوقيع: 1) بروتوكول قياس السعة — كيف وإيمتى بتنفحص الطاقة القابلة للاستخدام. 2) مين بيدفع ثمن التعزيز لما السعة بتتراجع. 3) ضمان يُختبر على الإنتاجية (ميغاواط ساعة مسلَّمة)، مش بس على الدورات — لأن التقادم الزمني هو الغالب بالمناخ الحار."
+          },
+          {
+            "en": "The standards are catching up. GSO has adopted IEC 62933 parts, and SASO made IEC 62933-5-2 mandatory in 2026, with high-temperature cycle-life testing for imported systems. The question for any project: was the contract written for the desert, or for the datasheet?",
+            "ar": "المعايير عم تلحق. منظمة التقييس الخليجية اعتمدت أجزاء من IEC 62933، والهيئة السعودية للمواصفات جعلت IEC 62933-5-2 إلزامياً بعام 2026، مع اختبار عمر دورة بدرجات حرارة عالية للأنظمة المستوردة. السؤال لأي مشروع: هل العقد انكتب للصحراء، أو لورقة البيانات؟"
+          }
         ],
         "hashtags": "#BESS #EnergyStorage #BatteryStorage #SolarEnergy #RenewableEnergy #SaudiArabia #Vision2030 #LFP #Gulf #IEC62933",
         "keywords": "BESS degradation; battery warranty; energy storage in Gulf heat; LFP battery; IEC 62933; Saudi energy storage; battery augmentation; usable energy",
@@ -532,93 +546,450 @@
         "status": "draft"
       }
     ]
-  }
-,
+  },
   "connectQueue": {
     "source": "KSA Follow Up List — KSA Leads One.xlsx (Drive)، آخر تحديث 2026-11-27 20:00",
     "rule": "10 طلبات إضافة باليوم (12:00 ← 4، 16:00 ← 4، 20:00 ← 2)، بدون رسالة. لا يُرسل شيء بدون موافقة عبدو على الدفعة.",
-    "counts": { "total": 59, "distinct": 58, "sent": 17, "skipped": 7, "pendingRequests": 3, "pending": 32, "approved": 14, "awaiting": 18 },
+    "counts": {
+      "total": 59,
+      "distinct": 58,
+      "sent": 17,
+      "skipped": 7,
+      "pendingRequests": 3,
+      "pending": 32,
+      "approved": 14,
+      "awaiting": 18
+    },
     "schedule": "السبت 28 تشرين الثاني: 12:00 ← #21 معاذ حسنين، #22 محمد عويس بهاتي، #25 مهند الحربي، #26 محمود عادل | 16:00 ← #28 خالد الحمدان، #30 جهاد صقر، #31 طارق عوض، #33 عبد الله الجباره | 20:00 ← #34 علي الدهيمان، #35 ليث إبراهيم — الأحد 29 تشرين الثاني: 12:00 ← #36 نواف العمري، #37 أيمن العريس، #39 دونالد أندرسون، #40 أيمن أحمد",
     "batches": [
       {
         "name": "الدفعة 4 (#21–#30)",
         "approval": "وافق عبدو 2026-11-27 23:34 على الستة (#21 و#22 معهم)",
         "people": [
-          { "num": 21, "name": "معاذ حسنين", "company": "Advanced United Systems-AUS", "role": "Business Development Manager", "note": "كان بـAUS حتى تشرين الثاني 2026، الآن بـEnergy Care", "url": "https://www.linkedin.com/in/muath-hassanin/" },
-          { "num": 22, "name": "محمد عويس بهاتي", "company": "Advanced United Systems-AUS", "role": "Business Development Coordinator", "note": "دوره الحالي Document Controller وليس منسّق تطوير أعمال", "url": "https://www.linkedin.com/in/muhammad-awais-bhatti1/" },
-          { "num": 25, "name": "مهند الحربي", "company": "SAMA ENERGY", "role": "Project Manager", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/muhannad-alharbi-a85012153/" },
-          { "num": 26, "name": "محمود عادل", "company": "SAMA ENERGY", "role": "Project Manager", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/mahmoud-adel-8a3b0bbb/" },
-          { "num": 28, "name": "خالد الحمدان", "company": "Arabian Qudra", "role": "Project Manager", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/khaled-alhamdan-700723203/" },
-          { "num": 30, "name": "جهاد صقر", "company": "AL-YAMAMA Company", "role": "Project Manager", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/jihad-sakr-a41ab73b/" }
+          {
+            "num": 21,
+            "name": "معاذ حسنين",
+            "company": "Advanced United Systems-AUS",
+            "role": "Business Development Manager",
+            "note": "كان بـAUS حتى تشرين الثاني 2026، الآن بـEnergy Care",
+            "url": "https://www.linkedin.com/in/muath-hassanin/"
+          },
+          {
+            "num": 22,
+            "name": "محمد عويس بهاتي",
+            "company": "Advanced United Systems-AUS",
+            "role": "Business Development Coordinator",
+            "note": "دوره الحالي Document Controller وليس منسّق تطوير أعمال",
+            "url": "https://www.linkedin.com/in/muhammad-awais-bhatti1/"
+          },
+          {
+            "num": 25,
+            "name": "مهند الحربي",
+            "company": "SAMA ENERGY",
+            "role": "Project Manager",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/muhannad-alharbi-a85012153/"
+          },
+          {
+            "num": 26,
+            "name": "محمود عادل",
+            "company": "SAMA ENERGY",
+            "role": "Project Manager",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/mahmoud-adel-8a3b0bbb/"
+          },
+          {
+            "num": 28,
+            "name": "خالد الحمدان",
+            "company": "Arabian Qudra",
+            "role": "Project Manager",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/khaled-alhamdan-700723203/"
+          },
+          {
+            "num": 30,
+            "name": "جهاد صقر",
+            "company": "AL-YAMAMA Company",
+            "role": "Project Manager",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/jihad-sakr-a41ab73b/"
+          }
         ]
       },
       {
         "name": "الدفعة 5 (#31–#40)",
         "approval": "وافق عبدو 2026-11-28 10:27 على السبعة + نواف (#36)",
         "people": [
-          { "num": 31, "name": "طارق عوض", "company": "AL-YAMAMA Company", "role": "Project Manager", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/tarek-awad-pcc/" },
-          { "num": 33, "name": "عبد الله الجباره", "company": "Mowah", "role": "Project Manager", "note": "متحقق بالكامل (يُكتب AlJebarh على LinkedIn)", "url": "https://www.linkedin.com/in/abdullah-aljebarh-960004214/" },
-          { "num": 34, "name": "علي الدهيمان", "company": "Adeco Solar", "role": "Chairman of the Board", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/ali-duhaiman-4869114/" },
-          { "num": 35, "name": "ليث إبراهيم", "company": "Red Sea Global", "role": "Procurement Manager", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/laith-ibrahim-144aa774/" },
-          { "num": 36, "name": "نواف العمري", "company": "Red Sea Global", "role": "Solar Generation Engineer", "note": "تحقق جزئي: الاسم والدور مطابقان، لكن الشركة على LinkedIn هي ENOWA (نيوم) وليست Red Sea Global — يبدو أنه غادر نيوم مؤخراً", "url": "https://www.linkedin.com/in/nawaaf-alomari/" },
-          { "num": 37, "name": "أيمن العريس", "company": "Badeel-ASSCO", "role": "—", "note": "متحقق لـBadeel: رئيس مجلس إدارة Badeel منذ 2020؛ جهة العمل الأساسية صندوق الاستثمارات العامة؛ لا دور ASSCO ظاهر", "url": "https://www.linkedin.com/in/ayman-el-ariss-9788191/" },
-          { "num": 39, "name": "دونالد أندرسون", "company": "Future Earth Energy Systems", "role": "Managing Director", "note": "متحقق مع ملاحظة: منصبه كمدير عام انتهى كانون الأول 2025، ولا دور حالي مذكور", "url": "https://www.linkedin.com/in/donald-anderson-149b2a190/" },
-          { "num": 40, "name": "أيمن أحمد", "company": "Future Earth Energy Systems", "role": "Electrical Engineer", "note": "متحقق بالكامل", "url": "https://www.linkedin.com/in/aymanoni/" }
+          {
+            "num": 31,
+            "name": "طارق عوض",
+            "company": "AL-YAMAMA Company",
+            "role": "Project Manager",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/tarek-awad-pcc/"
+          },
+          {
+            "num": 33,
+            "name": "عبد الله الجباره",
+            "company": "Mowah",
+            "role": "Project Manager",
+            "note": "متحقق بالكامل (يُكتب AlJebarh على LinkedIn)",
+            "url": "https://www.linkedin.com/in/abdullah-aljebarh-960004214/"
+          },
+          {
+            "num": 34,
+            "name": "علي الدهيمان",
+            "company": "Adeco Solar",
+            "role": "Chairman of the Board",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/ali-duhaiman-4869114/"
+          },
+          {
+            "num": 35,
+            "name": "ليث إبراهيم",
+            "company": "Red Sea Global",
+            "role": "Procurement Manager",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/laith-ibrahim-144aa774/"
+          },
+          {
+            "num": 36,
+            "name": "نواف العمري",
+            "company": "Red Sea Global",
+            "role": "Solar Generation Engineer",
+            "note": "تحقق جزئي: الاسم والدور مطابقان، لكن الشركة على LinkedIn هي ENOWA (نيوم) وليست Red Sea Global — يبدو أنه غادر نيوم مؤخراً",
+            "url": "https://www.linkedin.com/in/nawaaf-alomari/"
+          },
+          {
+            "num": 37,
+            "name": "أيمن العريس",
+            "company": "Badeel-ASSCO",
+            "role": "—",
+            "note": "متحقق لـBadeel: رئيس مجلس إدارة Badeel منذ 2020؛ جهة العمل الأساسية صندوق الاستثمارات العامة؛ لا دور ASSCO ظاهر",
+            "url": "https://www.linkedin.com/in/ayman-el-ariss-9788191/"
+          },
+          {
+            "num": 39,
+            "name": "دونالد أندرسون",
+            "company": "Future Earth Energy Systems",
+            "role": "Managing Director",
+            "note": "متحقق مع ملاحظة: منصبه كمدير عام انتهى كانون الأول 2025، ولا دور حالي مذكور",
+            "url": "https://www.linkedin.com/in/donald-anderson-149b2a190/"
+          },
+          {
+            "num": 40,
+            "name": "أيمن أحمد",
+            "company": "Future Earth Energy Systems",
+            "role": "Electrical Engineer",
+            "note": "متحقق بالكامل",
+            "url": "https://www.linkedin.com/in/aymanoni/"
+          }
         ]
       }
     ],
     "skipped": [
-      { "num": 58, "name": "أحمد", "company": "Asco Energy", "reason": "مكرر من #38 (Badeel-ASSCO | أحمد) — Asco اندمجت بـBadeel-ASSCO وحُذفت من الشيت" },
-      { "num": 12, "name": "مشتاق", "company": "Algihaz Holding", "reason": "غير متحقق كـSupply Chain Manager — أقرب بروفايل منسّق مشاريع، ومدير سلسلة التوريد شخص آخر" },
-      { "num": 20, "name": "هشام", "company": "Masdar", "reason": "غير متحقق كشخص مستقل — لا هشام ثانٍ بـMasdar كمدير مشروع" },
-      { "num": 23, "name": "منصور البابطين", "company": "AL BABTAIN CONTRACTING COMPANY", "reason": "غير متحقق — لا بروفايل مطابق" },
-      { "num": 24, "name": "سيد أحمد", "company": "SAMA ENERGY", "reason": "غير متحقق — لا بروفايل مطابق" },
-      { "num": 32, "name": "سوريش", "company": "AL-YAMAMA Company", "reason": "غير متحقق كـSupply Chain Manager — أقرب شخص رئيس مشتريات MEP (دور مختلف)" },
-      { "num": 38, "name": "أحمد", "company": "Badeel-ASSCO", "reason": "غير متحقق كـPresales Engineer — لا بروفايل مطابق" }
+      {
+        "num": 58,
+        "name": "أحمد",
+        "company": "Asco Energy",
+        "reason": "مكرر من #38 (Badeel-ASSCO | أحمد) — Asco اندمجت بـBadeel-ASSCO وحُذفت من الشيت"
+      },
+      {
+        "num": 12,
+        "name": "مشتاق",
+        "company": "Algihaz Holding",
+        "reason": "غير متحقق كـSupply Chain Manager — أقرب بروفايل منسّق مشاريع، ومدير سلسلة التوريد شخص آخر"
+      },
+      {
+        "num": 20,
+        "name": "هشام",
+        "company": "Masdar",
+        "reason": "غير متحقق كشخص مستقل — لا هشام ثانٍ بـMasdar كمدير مشروع"
+      },
+      {
+        "num": 23,
+        "name": "منصور البابطين",
+        "company": "AL BABTAIN CONTRACTING COMPANY",
+        "reason": "غير متحقق — لا بروفايل مطابق"
+      },
+      {
+        "num": 24,
+        "name": "سيد أحمد",
+        "company": "SAMA ENERGY",
+        "reason": "غير متحقق — لا بروفايل مطابق"
+      },
+      {
+        "num": 32,
+        "name": "سوريش",
+        "company": "AL-YAMAMA Company",
+        "reason": "غير متحقق كـSupply Chain Manager — أقرب شخص رئيس مشتريات MEP (دور مختلف)"
+      },
+      {
+        "num": 38,
+        "name": "أحمد",
+        "company": "Badeel-ASSCO",
+        "reason": "غير متحقق كـPresales Engineer — لا بروفايل مطابق"
+      }
     ],
     "pendingRequests": [
-      { "num": 10, "name": "خالد شربتلي", "company": "Desert Technologies", "role": "Group Chief Executive Officer" },
-      { "num": 27, "name": "توفيق فزعة", "company": "Arabian Qudra", "role": "Solar Director" },
-      { "num": 29, "name": "ملهم راجح", "company": "Arabian Qudra", "role": "Supply Chain Director" }
+      {
+        "num": 10,
+        "name": "خالد شربتلي",
+        "company": "Desert Technologies",
+        "role": "Group Chief Executive Officer"
+      },
+      {
+        "num": 27,
+        "name": "توفيق فزعة",
+        "company": "Arabian Qudra",
+        "role": "Solar Director"
+      },
+      {
+        "num": 29,
+        "name": "ملهم راجح",
+        "company": "Arabian Qudra",
+        "role": "Supply Chain Director"
+      }
     ],
     "sent": [
-      { "num": 1, "name": "مثنى قطيشات", "company": "WahajPeak", "when": "2026-11-25 20:00" },
-      { "num": 2, "name": "أحمد خمايسة", "company": "WahajPeak", "when": "2026-11-25 (أرسله عبدو بنفسه)" },
-      { "num": 3, "name": "عبد الله العذيّب", "company": "Advanced Energy", "when": "2026-11-25 (أرسله عبدو بنفسه)" },
-      { "num": 4, "name": "معاذ أنصاري", "company": "Advanced Energy", "when": "2026-11-25 (أرسله عبدو بنفسه)" },
-      { "num": 5, "name": "محمد الصيعري", "company": "Advanced Energy", "when": "2026-11-25 (أرسله عبدو بنفسه)" },
-      { "num": 6, "name": "م. مزمل", "company": "Advanced Energy", "when": "2026-11-26 12:00" },
-      { "num": 7, "name": "حماد قريشي", "company": "Sun Capture", "when": "2026-11-26 12:00" },
-      { "num": 8, "name": "محمد الجويعب", "company": "Sun Capture", "when": "2026-11-26 16:00" },
-      { "num": 9, "name": "عبد العزيز البسام", "company": "Al Jomaih Holding", "when": "2026-11-26 16:01" },
-      { "num": 11, "name": "عادل النجار", "company": "Algihaz Holding", "when": "2026-11-26 19:58" },
-      { "num": 13, "name": "فايز أحمد", "company": "Algihaz Holding", "when": "2026-11-27 12:00" },
-      { "num": 14, "name": "مصطفى عبد الحميد", "company": "Environmental Energy", "when": "2026-11-27 12:00" },
-      { "num": 15, "name": "محمد الكيلاني", "company": "Environmental Energy", "when": "2026-11-27 12:00" },
-      { "num": 16, "name": "علي محمد", "company": "Environmental Energy", "when": "2026-11-27 12:00" },
-      { "num": 17, "name": "ماجد الروقي", "company": "Fas Energy", "when": "2026-11-27 16:01" },
-      { "num": 18, "name": "عبد الله زايد", "company": "Masdar", "when": "2026-11-27 16:02" },
-      { "num": 19, "name": "هشام سرخي", "company": "Masdar", "when": "2026-11-27 16:04" }
+      {
+        "num": 1,
+        "name": "مثنى قطيشات",
+        "company": "WahajPeak",
+        "when": "2026-11-25 20:00"
+      },
+      {
+        "num": 2,
+        "name": "أحمد خمايسة",
+        "company": "WahajPeak",
+        "when": "2026-11-25 (أرسله عبدو بنفسه)"
+      },
+      {
+        "num": 3,
+        "name": "عبد الله العذيّب",
+        "company": "Advanced Energy",
+        "when": "2026-11-25 (أرسله عبدو بنفسه)"
+      },
+      {
+        "num": 4,
+        "name": "معاذ أنصاري",
+        "company": "Advanced Energy",
+        "when": "2026-11-25 (أرسله عبدو بنفسه)"
+      },
+      {
+        "num": 5,
+        "name": "محمد الصيعري",
+        "company": "Advanced Energy",
+        "when": "2026-11-25 (أرسله عبدو بنفسه)"
+      },
+      {
+        "num": 6,
+        "name": "م. مزمل",
+        "company": "Advanced Energy",
+        "when": "2026-11-26 12:00"
+      },
+      {
+        "num": 7,
+        "name": "حماد قريشي",
+        "company": "Sun Capture",
+        "when": "2026-11-26 12:00"
+      },
+      {
+        "num": 8,
+        "name": "محمد الجويعب",
+        "company": "Sun Capture",
+        "when": "2026-11-26 16:00"
+      },
+      {
+        "num": 9,
+        "name": "عبد العزيز البسام",
+        "company": "Al Jomaih Holding",
+        "when": "2026-11-26 16:01"
+      },
+      {
+        "num": 11,
+        "name": "عادل النجار",
+        "company": "Algihaz Holding",
+        "when": "2026-11-26 19:58"
+      },
+      {
+        "num": 13,
+        "name": "فايز أحمد",
+        "company": "Algihaz Holding",
+        "when": "2026-11-27 12:00"
+      },
+      {
+        "num": 14,
+        "name": "مصطفى عبد الحميد",
+        "company": "Environmental Energy",
+        "when": "2026-11-27 12:00"
+      },
+      {
+        "num": 15,
+        "name": "محمد الكيلاني",
+        "company": "Environmental Energy",
+        "when": "2026-11-27 12:00"
+      },
+      {
+        "num": 16,
+        "name": "علي محمد",
+        "company": "Environmental Energy",
+        "when": "2026-11-27 12:00"
+      },
+      {
+        "num": 17,
+        "name": "ماجد الروقي",
+        "company": "Fas Energy",
+        "when": "2026-11-27 16:01"
+      },
+      {
+        "num": 18,
+        "name": "عبد الله زايد",
+        "company": "Masdar",
+        "when": "2026-11-27 16:02"
+      },
+      {
+        "num": 19,
+        "name": "هشام سرخي",
+        "company": "Masdar",
+        "when": "2026-11-27 16:04"
+      }
     ],
     "awaiting": [
-      { "num": 41, "name": "سامي مزياد", "company": "Future Earth Energy Systems" },
-      { "num": 42, "name": "عبد الرحمن العذيبي", "company": "GEI" },
-      { "num": 43, "name": "أحمد العريقي", "company": "Solar Land Company" },
-      { "num": 44, "name": "محمود نادي", "company": "Solar Land Company" },
-      { "num": 45, "name": "حازم", "company": "Unlimited Power Company (UPCO)" },
-      { "num": 46, "name": "هشام الشمراني", "company": "Unlimited Power Company (UPCO)" },
-      { "num": 47, "name": "ملاك", "company": "Solution Valey -SEC" },
-      { "num": 48, "name": "خان نعمان", "company": "Dalkia" },
-      { "num": 49, "name": "إليس بو شديد", "company": "Elemets SA" },
-      { "num": 50, "name": "كريم حسنين", "company": "Quantum ESCO" },
-      { "num": 51, "name": "عمر قدري", "company": "Jazri - West Beqaa" },
-      { "num": 52, "name": "سليمان سلمان", "company": "Kaawar Energy" },
-      { "num": 53, "name": "أحمد منصور", "company": "IKK Kabbani" },
-      { "num": 54, "name": "شربل بيلوني", "company": "links invesement" },
-      { "num": 55, "name": "محمد شكيل", "company": "IES - KSA" },
-      { "num": 56, "name": "أشرف عوض", "company": "Kafou Energy" },
-      { "num": 57, "name": "محمد فيصل", "company": "Rammal Foundation-RES" },
-      { "num": 59, "name": "عمر السليمان", "company": "Inspire Energy Saudi" }
+      {
+        "num": 41,
+        "name": "سامي مزياد",
+        "company": "Future Earth Energy Systems"
+      },
+      {
+        "num": 42,
+        "name": "عبد الرحمن العذيبي",
+        "company": "GEI"
+      },
+      {
+        "num": 43,
+        "name": "أحمد العريقي",
+        "company": "Solar Land Company"
+      },
+      {
+        "num": 44,
+        "name": "محمود نادي",
+        "company": "Solar Land Company"
+      },
+      {
+        "num": 45,
+        "name": "حازم",
+        "company": "Unlimited Power Company (UPCO)"
+      },
+      {
+        "num": 46,
+        "name": "هشام الشمراني",
+        "company": "Unlimited Power Company (UPCO)"
+      },
+      {
+        "num": 47,
+        "name": "ملاك",
+        "company": "Solution Valey -SEC"
+      },
+      {
+        "num": 48,
+        "name": "خان نعمان",
+        "company": "Dalkia"
+      },
+      {
+        "num": 49,
+        "name": "إليس بو شديد",
+        "company": "Elemets SA"
+      },
+      {
+        "num": 50,
+        "name": "كريم حسنين",
+        "company": "Quantum ESCO"
+      },
+      {
+        "num": 51,
+        "name": "عمر قدري",
+        "company": "Jazri - West Beqaa"
+      },
+      {
+        "num": 52,
+        "name": "سليمان سلمان",
+        "company": "Kaawar Energy"
+      },
+      {
+        "num": 53,
+        "name": "أحمد منصور",
+        "company": "IKK Kabbani"
+      },
+      {
+        "num": 54,
+        "name": "شربل بيلوني",
+        "company": "links invesement"
+      },
+      {
+        "num": 55,
+        "name": "محمد شكيل",
+        "company": "IES - KSA"
+      },
+      {
+        "num": 56,
+        "name": "أشرف عوض",
+        "company": "Kafou Energy"
+      },
+      {
+        "num": 57,
+        "name": "محمد فيصل",
+        "company": "Rammal Foundation-RES"
+      },
+      {
+        "num": 59,
+        "name": "عمر السليمان",
+        "company": "Inspire Energy Saudi"
+      }
     ]
+  },
+  "weeklyExtras": {
+    "567a1de2-2595-411c-869d-f4b1d5aa03c3": {
+      "slides": [
+        {
+          "en": "Your battery can die on paper years before it dies in real life. In Gulf heat, the contract matters more than the datasheet.",
+          "ar": "بطاريتك ممكن تموت على الورق قبل ما تموت بالواقع بسنين. بحرارة الخليج، العقد أهم من ورقة البيانات."
+        },
+        {
+          "en": "A BESS is sold in MWh on day one. Its value is measured in MWh at year 10 and year 15. If the contract doesn't define usable energy at those dates, at the site's real temperature, the battery 'expires' on paper while it still works.",
+          "ar": "التخزين بينباع بالميغاواط ساعة باليوم الأول. قيمته بتنقاس بالميغاواط ساعة بالسنة العاشرة والسنة 15. إذا العقد ما حدّد الطاقة القابلة للاستخدام بهالتواريخ، على حرارة الموقع الحقيقية، البطارية «بتنتهي» على الورق بينما هي لسا شغالة."
+        },
+        {
+          "en": "Heat is the accelerator. LFP cells are often quoted at around 80% state of health after 6,000 cycles - at 25°C in a lab. At 45°C and above, degradation can run 30-50% faster. The cooling load alone changes the economics.",
+          "ar": "الحرارة هي المسرّع. خلايا LFP غالباً بتنذكر بنسبة صحة نحو 80% بعد 6,000 دورة — على 25 درجة بالمختبر. بحرارة 45 درجة وفوق، التدهور ممكن يصير أسرع بنسبة 30–50%. حمل التبريد لحاله بيغيّر الاقتصاديات."
+        },
+        {
+          "en": "Three things to pin down before you sign: 1) A capacity measurement protocol - how and when usable energy is tested. 2) Who pays for augmentation when capacity fades. 3) A warranty tested on throughput (MWh delivered), not just cycles - calendar ageing dominates in a hot climate.",
+          "ar": "ثلاث شغلات ثبّتها قبل التوقيع: 1) بروتوكول قياس السعة — كيف وإيمتى بتنفحص الطاقة القابلة للاستخدام. 2) مين بيدفع ثمن التعزيز لما السعة بتتراجع. 3) ضمان يُختبر على الإنتاجية (ميغاواط ساعة مسلَّمة)، مش بس على الدورات — لأن التقادم الزمني هو الغالب بالمناخ الحار."
+        },
+        {
+          "en": "The standards are catching up. GSO has adopted IEC 62933 parts, and SASO made IEC 62933-5-2 mandatory in 2026, with high-temperature cycle-life testing for imported systems. The question for any project: was the contract written for the desert, or for the datasheet?",
+          "ar": "المعايير عم تلحق. منظمة التقييس الخليجية اعتمدت أجزاء من IEC 62933، والهيئة السعودية للمواصفات جعلت IEC 62933-5-2 إلزامياً بعام 2026، مع اختبار عمر دورة بدرجات حرارة عالية للأنظمة المستوردة. السؤال لأي مشروع: هل العقد انكتب للصحراء، أو لورقة البيانات؟"
+        }
+      ],
+      "hashtags": "#BESS #EnergyStorage #BatteryStorage #SolarEnergy #RenewableEnergy #SaudiArabia #Vision2030 #LFP #Gulf #IEC62933",
+      "keywords": "BESS degradation; battery warranty; energy storage in Gulf heat; LFP battery; IEC 62933; Saudi energy storage; battery augmentation; usable energy",
+      "visual": "",
+      "sources": "بوستا Miguel Gil (تدهور BESS بالخليج) وMohamed Zakaria (اعتماد GSO/SASO لمعيار IEC 62933) بتاريخ 25 تشرين الثاني؛ تأكيد من gso.org.sa وluyiss.com بتاريخ 28 تشرين الثاني. أرقام التدهور كما وردت ببوست المصدر."
+    },
+    "98f3bf63-0cfd-4081-a8ec-dff7587df7f4": {
+      "slides": [],
+      "hashtags": "#SolarMounting #MountingStructures #SolarEnergy #KBEEnergy #RenewableEnergy #SaudiArabia #RooftopSolar #GroundMount #LIBNOR #Vision2030",
+      "keywords": "solar mounting structures; PV mounting systems; wind-rated structures; rooftop solar mounting; ground-mount solar; LIBNOR certified; solar structures Saudi Arabia; solar carport",
+      "visual": "صورة / إنفوغرافيك لهيكل تثبيت KBE — من صور حملة Structures المعتمدة (MASTER - Structures KSA). بلا صور مشاريع مخترعة.",
+      "sources": "مواد KBE العلنية المعتمدة فقط — حملة Structures (MASTER - Structures KSA): أنظمة تثبيت مصنّفة ضد الرياح، معتمدة من LIBNOR، مصانع الرياض وبيروت ودبي. بلا مشاريع أو أرقام أو أسماء عملاء مخترعة."
+    },
+    "905e5b6c-98b5-485b-9a04-b541e4cd85cf": {
+      "slides": [],
+      "hashtags": "#Almarai #XNOOR #SolarEnergy #BESS #EnergyStorage #PPA #SaudiArabia #Vision2030 #Hail #CleanEnergy #Sustainability",
+      "keywords": "Almarai solar PPA; X-NOOR Hail; solar plus storage Saudi Arabia; 48 MWp solar; food industry solar; diesel displacement; Saudi PPA; solar for poultry facilities",
+      "visual": "",
+      "sources": "saudigulfprojects.com (26 تشرين الثاني) وصفحة X-NOOR الرسمية (24 تشرين الثاني) — الأرقام مؤكدة من مصدرين. نسبة الـ4 ساعات حسابية على الأرقام المؤكدة. لا المراعي ولا X-NOOR لهما تواصل سابق بالـCRM، ولا تعارض مع خيط Inspire Energy Saudi (شركة وموضوع مختلفان)."
+    }
   }
 }

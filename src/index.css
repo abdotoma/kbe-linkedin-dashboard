@@ -337,28 +337,30 @@ a { color: var(--copper); }
   .nav-level { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 
-/* ---------- إرسال الموافقات ---------- */
-.send-bar {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-  background: var(--blush-soft);
-  border: 1px solid var(--rose-gold);
+/* ---------- شريط حالة الاتصال بـ Supabase ---------- */
+.live-bar {
   border-radius: 14px;
   padding: 14px 18px;
   margin: 12px 0 18px;
+  font-size: 17px;
+  line-height: 1.6;
 }
-.btn-send {
-  background: var(--mahogany);
-  color: #fff;
-  text-decoration: none;
-  display: inline-block;
-  font-size: 18px;
-  padding: 12px 22px;
+.live-ok {
+  background: #e8f5e9;
+  border: 1px solid #2e7d32;
+  color: #1b5e20;
 }
-.btn-send:disabled { opacity: 0.5; cursor: default; }
-.send-hint { font-size: 16px; color: var(--mahogany); flex: 1; min-width: 220px; }
+.live-loading {
+  background: var(--blush-soft);
+  border: 1px solid var(--rose-gold);
+  color: var(--mahogany);
+}
+.live-warn {
+  background: #fff3e0;
+  border: 1px solid #e65100;
+  color: #bf360c;
+}
+.live-err { margin-top: 6px; font-size: 15px; }
 
 /* ---------- تبويبات الأيام (يوم واحد في كل مرة) ---------- */
 .day-tabs { margin: 0; }
