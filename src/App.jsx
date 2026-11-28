@@ -62,6 +62,58 @@ function Panel({ title, cls, text, note, lang }) {
   )
 }
 
+/* ---------- إرسال الموافقات إلى سامر بالإيميل ---------- */
+/* التطبيق ثابت بلا خادم: الموافقات تُحفظ بالمتصفح فقط، وهذا الزر هو الطريقة الوحيدة لتصل إلى سامر — يبني رسالة إيميل بكل الموافقات والملاحظات. */
+
+function dailyApprovalEntries(overrides, notes) {
+  return data.days.flatMap((d) =>
+    d.items
+      .filter((it) => overrides[it.id] || notes[it.id])
+      .map((it) => ({
+        id: it.id,
+        label: `${it.author} — ${it.topic}`,
+        day: d.label,
+        status: overrides[it.id] || null,
+        note: notes[it.id] || '',
+      }))
+  )
+}
+
+function weeklyApprovalEntries(overrides, notes) {
+  return data.weeklyPlan.posts
+    .filter((p) => overrides[p.id] || notes[p.id])
+    .map((p) => ({
+      id: p.id,
+      label: `بوست ${p.number} — ${p.topic}`,
+      day: p.day,
+      status: overrides[p.id] || null,
+      note: notes[p.id] || '',
+    }))
+}
+
+function SendApprovalsButton({ entries }) {
+  if (!entries || entries.length === 0) {
+    return (
+      <button className="btn btn-send" disabled>
+        📧 لا توجد موافقات أو ملاحظات بعد
+      </button>
+    )
+  }
+  const lines = entries.map((e) => {
+    const st = e.status === 'approved' ? 'موافق ✅' : e.status === 'rejected' ? 'مرفوض ❌' : 'ملاحظة تعديل 📝'
+    let line = `• [${st}] ${e.label} — ${e.day}`
+    if (e.note) line += `\n    ملاحظة التعديل: ${e.note}`
+    return line
+  })
+  const body = `مراجعة LinkedIn من لوحة عبدو:\n\n${lines.join('\n')}\n\n— أُرسلت من لوحة مراجعة LinkedIn (KBE)`
+  const href = `mailto:abdofx2022@gmail.com?subject=${encodeURIComponent('موافقات LinkedIn من لوحة المراجعة')}&body=${encodeURIComponent(body)}`
+  return (
+    <a className="btn btn-send" href={href}>
+      📧 أرسل الموافقات لسامر ({entries.length})
+    </a>
+  )
+}
+
 function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote, onSaveNote }) {
   const status = statusOverride || item.status
   const [noteDraft, setNoteDraft] = useState(editNote || '')
@@ -143,7 +195,7 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
             إعادة تعيين الحالة
           </button>
         ) : null}
-        <span className="publish-note">الموافقة هنا تُسجَّل محلياً فقط — النشر على LinkedIn يتم فقط بعد موافقتك، ويقوم به سامر.</span>
+        <span className="publish-note">بعد الموافقة اضغط زر «أرسل الموافقات لسامر» بالأعلى لإرسالها إليه بالإيميل — النشر على LinkedIn يتم فقط بعد موافقتك، ويقوم به سامر.</span>
       </div>
 
       <div className="edit-note">
@@ -158,7 +210,7 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
           <button className="btn btn-save" onClick={saveNote}>حفظ الملاحظة</button>
         </div>
         {editNote ? <div className="saved-note">📝 ملاحظة التعديل المطلوبة: {editNote}</div> : null}
-        {savedMsg ? <div className="saved-ok">تم حفظ الملاحظة بهذا المتصفح — أخبر سامر بها ليطبّقها ويعيد النشر.</div> : null}
+        {savedMsg ? <div className="saved-ok">تم حفظ الملاحظة — اضغط زر «أرسل الموافقات لسامر» بالأعلى لإرسالها إلى سامر ليطبّقها.</div> : null}
       </div>
     </article>
   )
@@ -256,48 +308,69 @@ function SmartSolarView() {
 function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }) {
   const [filter, setFilter] = useState('all')
 
+  const allDays = data.days
+  const latestDate = useMemo(() => [...allDays].sort((a, b) => a.date.localeCompare(b.date)).pop()?.date, [allDays])
+
   const months = useMemo(() => {
-    const set = new Set(data.days.map((d) => monthKeyOf(d.date)))
+    const set = new Set(allDays.map((d) => monthKeyOf(d.date)))
     return [...set].sort().reverse() // الأحدث أولاً
-  }, [])
+  }, [allDays])
   const [month, setMonth] = useState(months[0])
 
   const weeksInMonth = useMemo(() => {
-    const set = new Set(data.days.filter((d) => monthKeyOf(d.date) === month).map((d) => weekOfMonth(d.date)))
+    const set = new Set(allDays.filter((d) => monthKeyOf(d.date) === month).map((d) => weekOfMonth(d.date)))
     return [...set].sort((a, b) => a - b)
-  }, [month])
+  }, [month, allDays])
   const [week, setWeek] = useState(null)
   const activeWeek = week && weeksInMonth.includes(week) ? week : weeksInMonth[weeksInMonth.length - 1]
 
   const daysInWeek = useMemo(() => {
-    return data.days
+    return allDays
       .filter((d) => monthKeyOf(d.date) === month && weekOfMonth(d.date) === activeWeek)
       .sort((a, b) => weekdayOrder(a.date) - weekdayOrder(b.date))
-  }, [month, activeWeek])
+  }, [month, activeWeek, allDays])
 
-  const allItems = useMemo(() => daysInWeek.flatMap((d) => d.items.map((it) => ({ ...it, day: d.date }))), [daysInWeek])
+  // يوم واحد فقط في كل مرة — الافتراضي: اليوم الأحدث في البيانات (اليوم)
+  const [day, setDay] = useState(latestDate)
+  const selectedDay = daysInWeek.find((d) => d.date === day) || daysInWeek[0] || null
+  const dayItems = selectedDay ? selectedDay.items : []
   const counts = useMemo(() => {
-    const c = { all: allItems.length, draft: 0, published: 0, skipped: 0 }
-    allItems.forEach((it) => {
+    const c = { all: dayItems.length, draft: 0, published: 0, skipped: 0 }
+    dayItems.forEach((it) => {
       const s = overrides[it.id] || it.status
       if (s === 'draft') c.draft += 1
       if (s === 'published') c.published += 1
       if (s === 'skipped' || s === 'rejected') c.skipped += 1
     })
     return c
-  }, [allItems, overrides])
+  }, [dayItems, overrides])
 
-  const pending = allItems.filter((it) => (overrides[it.id] || it.status) === 'draft')
+  const pending = dayItems.filter((it) => (overrides[it.id] || it.status) === 'draft')
+
+  function firstDayOf(monthKey, weekNum) {
+    const days = allDays
+      .filter((d) => monthKeyOf(d.date) === monthKey && weekOfMonth(d.date) === weekNum)
+      .sort((a, b) => weekdayOrder(a.date) - weekdayOrder(b.date))
+    return days.length ? days[0].date : null
+  }
 
   function pickMonth(m) {
+    const weeks = [...new Set(allDays.filter((d) => monthKeyOf(d.date) === m).map((d) => weekOfMonth(d.date)))].sort((a, b) => a - b)
+    const w = weeks[weeks.length - 1]
     setMonth(m)
-    setWeek(null)
+    setWeek(w)
+    setDay(firstDayOf(m, w))
+  }
+
+  function pickWeek(w) {
+    setWeek(w)
+    setDay(firstDayOf(month, w))
   }
 
   return (
     <div>
       <div className="stats-bar">
-        <div className="stat"><strong>{counts.all}</strong><span>بطاقة بهذا الأسبوع</span></div>
+        <div className="stat"><strong>{counts.all}</strong><span>بطاقة بهذا اليوم</span></div>
         <div className="stat stat-amber"><strong>{pending.length}</strong><span>بانتظار الموافقة</span></div>
         <div className="stat stat-teal"><strong>{counts.published}</strong><span>منشورة</span></div>
         <div className="stat stat-grey"><strong>{counts.skipped}</strong><span>ملغاة / مرفوضة</span></div>
@@ -305,9 +378,14 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
         <div className="stat"><strong>{data.dailyLimits.publishedPerDay}</strong><span>حد المنشورات اليومي</span></div>
       </div>
 
+      <div className="send-bar">
+        <SendApprovalsButton entries={dailyApprovalEntries(overrides, notes)} />
+        <span className="send-hint">اضغط الزر بعد كل موافقة أو ملاحظة، فيُرسل كل شيء إلى سامر بالإيميل فوراً — وإلا فلن يرى موافقاتك.</span>
+      </div>
+
       <div className="how-box">
         <strong>كيف تتم التعديلات؟</strong>
-        <p>اكتب ملاحظة التعديل تحت أي مسودة، أو أخبر سامر بالمحادثة — سامر يحدّث ملف البيانات ويعيد النشر، فتظهر التعديلات هنا. الموافقة والملاحظات هنا تُحفظ في هذا المتصفح فقط، ولا تنشر شيئاً على LinkedIn.</p>
+        <p>اكتب ملاحظة التعديل تحت أي مسودة، ثم اضغط زر «أرسل الموافقات لسامر» بالأعلى — فيرسل موافقاتك وملاحظاتك إلى سامر بالإيميل، فيطبّقها ويعيد النشر. لا يُنشر أي شيء على LinkedIn من هنا.</p>
       </div>
 
       <div className="nav-level">
@@ -323,15 +401,24 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
         <span className="nav-label">الأسبوع:</span>
         <div className="filters">
           {weeksInMonth.map((w) => (
-            <button key={w} className={activeWeek === w ? 'chip active' : 'chip'} onClick={() => setWeek(w)}>{WEEK_NAMES[w - 1]}</button>
+            <button key={w} className={activeWeek === w ? 'chip active' : 'chip'} onClick={() => pickWeek(w)}>{WEEK_NAMES[w - 1]}</button>
           ))}
         </div>
       </div>
 
-      <div className="week-days-bar">
-        {daysInWeek.map((d) => (
-          <span key={d.date} className="week-day-chip">{AR_WEEKDAYS[new Date(d.date + 'T12:00:00').getDay()]} {parseInt(d.date.slice(8, 10), 10)}</span>
-        ))}
+      <div className="nav-level">
+        <span className="nav-label">اليوم:</span>
+        <div className="filters day-tabs">
+          {daysInWeek.map((d) => (
+            <button
+              key={d.date}
+              className={selectedDay && d.date === selectedDay.date ? 'chip day-tab active' : 'chip day-tab'}
+              onClick={() => setDay(d.date)}
+            >
+              {AR_WEEKDAYS[new Date(d.date + 'T12:00:00').getDay()]} {parseInt(d.date.slice(8, 10), 10)}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="filters">
@@ -341,21 +428,20 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
         <button className={filter === 'skipped' ? 'chip active' : 'chip'} onClick={() => setFilter('skipped')}>ملغاة / مرفوضة ({counts.skipped})</button>
       </div>
 
-      {daysInWeek.map((day) => {
-        const items = day.items.filter((it) => {
-          const s = overrides[it.id] || it.status
-          if (filter === 'all') return true
-          if (filter === 'draft') return s === 'draft'
-          if (filter === 'published') return s === 'published'
-          if (filter === 'skipped') return s === 'skipped' || s === 'rejected'
-          return true
-        })
-        if (items.length === 0) return null
-        return (
-          <section key={day.date} className="day-section">
-            <h2>{day.label}</h2>
-            <p className="day-summary">{day.summary}</p>
-            {items.map((it) => (
+      {selectedDay ? (
+        <section className="day-section">
+          <h2>{selectedDay.label}</h2>
+          <p className="day-summary">{selectedDay.summary}</p>
+          {dayItems
+            .filter((it) => {
+              const s = overrides[it.id] || it.status
+              if (filter === 'all') return true
+              if (filter === 'draft') return s === 'draft'
+              if (filter === 'published') return s === 'published'
+              if (filter === 'skipped') return s === 'skipped' || s === 'rejected'
+              return true
+            })
+            .map((it) => (
               <DraftCard
                 key={it.id}
                 item={it}
@@ -366,9 +452,10 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
                 onSaveNote={onSaveNote}
               />
             ))}
-          </section>
-        )
-      })}
+        </section>
+      ) : (
+        <p className="day-summary">لا توجد أيام بهذا الأسبوع في البيانات.</p>
+      )}
     </div>
   )
 }
@@ -380,6 +467,10 @@ function WeeklyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }
         <h2>الخطة الأسبوعية — {data.weeklyPlan.week}</h2>
         <p>{data.weeklyPlan.summary}</p>
         <p className="week-meta">أُعدّت بتاريخ {data.weeklyPlan.preparedOn} · كل البوستات بالإنجليزي · مسودات للموافقة بالأرقام (1، 2، 3)</p>
+      </div>
+      <div className="send-bar">
+        <SendApprovalsButton entries={weeklyApprovalEntries(overrides, notes)} />
+        <span className="send-hint">اضغط الزر بعد كل موافقة أو ملاحظة، فيُرسل كل شيء إلى سامر بالإيميل فوراً — وإلا فلن يرى موافقاتك.</span>
       </div>
       {data.weeklyPlan.posts.map((post) => {
         const status = overrides[post.id] || post.status
@@ -458,7 +549,7 @@ function EditNoteInput({ id, value, onSave }) {
         <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="مثال: غيّر العنوان، أضف هاشتاغ، اختصر الشريحة 3…" />
         <button className="btn btn-save" onClick={() => { onSave(id, text.trim()); setSavedMsg(true); setTimeout(() => setSavedMsg(false), 2500) }}>حفظ الملاحظة</button>
       </div>
-      {savedMsg ? <div className="saved-ok">تم حفظ الملاحظة بهذا المتصفح — أخبر سامر بها ليطبّقها ويعيد النشر.</div> : null}
+      {savedMsg ? <div className="saved-ok">تم حفظ الملاحظة — اضغط زر «أرسل الموافقات لسامر» بالأعلى لإرسالها إلى سامر ليطبّقها.</div> : null}
     </div>
   )
 }
