@@ -9,6 +9,25 @@ const STATUS_LABELS = {
   rejected: { text: 'مرفوضة', cls: 'badge-rejected' },
 }
 
+const AR_MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
+const AR_WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+const WEEK_NAMES = ['الأسبوع الأول', 'الأسبوع الثاني', 'الأسبوع الثالث', 'الأسبوع الرابع', 'الأسبوع الخامس']
+
+function monthKeyOf(dateStr) {
+  return dateStr.slice(0, 7) // YYYY-MM
+}
+function monthLabelOf(monthKey) {
+  const [y, m] = monthKey.split('-')
+  return `${AR_MONTHS[parseInt(m, 10) - 1]} ${y}`
+}
+function weekOfMonth(dateStr) {
+  return Math.ceil(parseInt(dateStr.slice(8, 10), 10) / 7) // 1..5
+}
+function weekdayOrder(dateStr) {
+  // السبت أولاً (0) ثم الأحد (1) … الجمعة (6)
+  return (new Date(dateStr + 'T12:00:00').getDay() + 1) % 7
+}
+
 function loadJson(key, fallback) {
   try {
     const raw = localStorage.getItem(key)
@@ -145,14 +164,123 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
   )
 }
 
+/* ---------- الملخصات ---------- */
+
+function kbeStats(overrides) {
+  const allItems = data.days.flatMap((d) => d.items)
+  const pending = allItems.filter((it) => (overrides[it.id] || it.status) === 'draft').length
+  const published = allItems.filter((it) => (overrides[it.id] || it.status) === 'published').length
+  const planApproved = data.weeklyPlan.posts.filter((p) => (overrides[p.id] || p.status) === 'approved').length
+  return { total: allItems.length, pending, published, planTotal: data.weeklyPlan.posts.length, planApproved, connect: data.connectQueue.counts }
+}
+
+function HomeView({ overrides, goTo }) {
+  const s = kbeStats(overrides)
+  return (
+    <div>
+      <div className="summary-grid">
+        <article className="card summary-card" onClick={() => goTo('kbe')} role="button" tabIndex={0}>
+          <h2>📊 ملخص KBE</h2>
+          <p className="day-summary">KBE Energy · LinkedIn · حساب ABDO TARRIS — البيانات من شغل سامر (المسودات، الخطة الأسبوعية، قائمة الإضافة).</p>
+          <div className="stats-bar">
+            <div className="stat stat-amber"><strong>{s.pending}</strong><span>مسودة بانتظار الموافقة</span></div>
+            <div className="stat stat-teal"><strong>{s.published}</strong><span>تعليق منشور</span></div>
+            <div className="stat"><strong>{s.planApproved} / {s.planTotal}</strong><span>بوستات الخطة المعتمدة</span></div>
+            <div className="stat stat-green"><strong>{s.connect.sent}</strong><span>طلب إضافة مُرسل</span></div>
+            <div className="stat"><strong>{s.connect.approved}</strong><span>معتمد للإرسال</span></div>
+          </div>
+          <span className="summary-link">فتح ملخص KBE ←</span>
+        </article>
+
+        <article className="card summary-card locked" onClick={() => goTo('smart')} role="button" tabIndex={0}>
+          <h2>🔒 ملخص Smart Solar</h2>
+          <p className="day-summary">ملف منفصل وحسّاس، يديره مارلي. سامر ممنوع يكتب أي شيء هنا — لا بيانات تُسجَّل من هذه اللوحة.</p>
+          <div className="locked-note">هذا القسم للعرض فقط، ولا يحتوي على أي بيانات من سامر. أي تسوية تخص Smart Solar تتم خارج هذه اللوحة، ولا تُسجَّل أبداً بنظام Q Production.</div>
+          <span className="summary-link">فتح ملخص Smart Solar ←</span>
+        </article>
+      </div>
+      <p className="day-summary">اختر ملخصاً من الأعلى، أو انتقل مباشرة إلى: العرض اليومي (شهر ← أسبوع ← يوم)، الخطة الأسبوعية، أو قائمة الإضافة.</p>
+    </div>
+  )
+}
+
+function KbeSummaryView({ overrides, goTo }) {
+  const s = kbeStats(overrides)
+  return (
+    <div>
+      <div className="week-head">
+        <h2>ملخص KBE — LinkedIn</h2>
+        <p>كل الأرقام هنا من بيانات KBE فقط (مسودات التعليقات، الخطة الأسبوعية، قائمة الإضافة). آخر تحديث للبيانات: {data.meta.updatedAt}</p>
+      </div>
+      <div className="stats-bar">
+        <div className="stat"><strong>{s.total}</strong><span>بطاقة تعليق إجمالاً</span></div>
+        <div className="stat stat-amber"><strong>{s.pending}</strong><span>مسودة بانتظار الموافقة</span></div>
+        <div className="stat stat-teal"><strong>{s.published}</strong><span>تعليق منشور</span></div>
+        <div className="stat"><strong>{s.planApproved} / {s.planTotal}</strong><span>بوستات الخطة المعتمدة</span></div>
+        <div className="stat stat-green"><strong>{s.connect.sent}</strong><span>طلب إضافة مُرسل</span></div>
+        <div className="stat"><strong>{s.connect.approved}</strong><span>معتمد للإرسال</span></div>
+        <div className="stat"><strong>{s.connect.pending}</strong><span>بانتظار بقائمة الإضافة</span></div>
+      </div>
+      <div className="card-actions">
+        <button className="btn btn-save" onClick={() => goTo('daily')}>العرض اليومي ←</button>
+        <button className="btn btn-save" onClick={() => goTo('weekly')}>الخطة الأسبوعية ←</button>
+        <button className="btn btn-save" onClick={() => goTo('connect')}>قائمة الإضافة ←</button>
+      </div>
+      <div className="how-box">
+        <strong>الخطة الأسبوعية الحالية:</strong>
+        <p>{data.weeklyPlan.week} — {data.weeklyPlan.summary}</p>
+      </div>
+    </div>
+  )
+}
+
+function SmartSolarView() {
+  return (
+    <div>
+      <div className="week-head">
+        <h2>ملخص Smart Solar</h2>
+        <p>قسم منفصل عن KBE تماماً.</p>
+      </div>
+      <div className="card">
+        <div className="locked-note">
+          🔒 هذا القسم مغلق أمام سامر: ممنوع كتابة أي شيء هنا، ولا تُعرض فيه أي بيانات من هذه اللوحة.
+          ملف Smart Solar ملف منفصل وحسّاس يديره مارلي، وتسوياته لا تُسجَّل أبداً بنظام Q Production ولا تختلط ببيانات KBE.
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- العرض اليومي: شهر ← أسبوع ← أيام السبت إلى الخميس ---------- */
+
 function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote }) {
   const [filter, setFilter] = useState('all')
-  const allItems = useMemo(() => data.days.flatMap((d) => d.items.map((it) => ({ ...it, day: d.date, dayLabel: d.label }))), [])
+
+  const months = useMemo(() => {
+    const set = new Set(data.days.map((d) => monthKeyOf(d.date)))
+    return [...set].sort().reverse() // الأحدث أولاً
+  }, [])
+  const [month, setMonth] = useState(months[0])
+
+  const weeksInMonth = useMemo(() => {
+    const set = new Set(data.days.filter((d) => monthKeyOf(d.date) === month).map((d) => weekOfMonth(d.date)))
+    return [...set].sort((a, b) => a - b)
+  }, [month])
+  const [week, setWeek] = useState(null)
+  const activeWeek = week && weeksInMonth.includes(week) ? week : weeksInMonth[weeksInMonth.length - 1]
+
+  const daysInWeek = useMemo(() => {
+    return data.days
+      .filter((d) => monthKeyOf(d.date) === month && weekOfMonth(d.date) === activeWeek)
+      .sort((a, b) => weekdayOrder(a.date) - weekdayOrder(b.date))
+  }, [month, activeWeek])
+
+  const allItems = useMemo(() => daysInWeek.flatMap((d) => d.items.map((it) => ({ ...it, day: d.date }))), [daysInWeek])
   const counts = useMemo(() => {
     const c = { all: allItems.length, draft: 0, published: 0, skipped: 0 }
     allItems.forEach((it) => {
       const s = overrides[it.id] || it.status
-      if (s === 'draft' || s === 'approved' || s === 'rejected') c.draft += s === 'draft' ? 1 : 0
+      if (s === 'draft') c.draft += 1
       if (s === 'published') c.published += 1
       if (s === 'skipped' || s === 'rejected') c.skipped += 1
     })
@@ -161,10 +289,15 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
 
   const pending = allItems.filter((it) => (overrides[it.id] || it.status) === 'draft')
 
+  function pickMonth(m) {
+    setMonth(m)
+    setWeek(null)
+  }
+
   return (
     <div>
       <div className="stats-bar">
-        <div className="stat"><strong>{allItems.length}</strong><span>بطاقة إجمالاً</span></div>
+        <div className="stat"><strong>{counts.all}</strong><span>بطاقة بهذا الأسبوع</span></div>
         <div className="stat stat-amber"><strong>{pending.length}</strong><span>بانتظار الموافقة</span></div>
         <div className="stat stat-teal"><strong>{counts.published}</strong><span>منشورة</span></div>
         <div className="stat stat-grey"><strong>{counts.skipped}</strong><span>ملغاة / مرفوضة</span></div>
@@ -177,14 +310,38 @@ function DailyView({ overrides, onSetStatus, onClearStatus, notes, onSaveNote })
         <p>اكتب ملاحظة التعديل تحت أي مسودة، أو أخبر سامر بالمحادثة — سامر يحدّث ملف البيانات ويعيد النشر، فتظهر التعديلات هنا. الموافقة والملاحظات هنا تُحفظ في هذا المتصفح فقط، ولا تنشر شيئاً على LinkedIn.</p>
       </div>
 
+      <div className="nav-level">
+        <span className="nav-label">الشهر:</span>
+        <div className="filters">
+          {months.map((m) => (
+            <button key={m} className={month === m ? 'chip active' : 'chip'} onClick={() => pickMonth(m)}>{monthLabelOf(m)}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="nav-level">
+        <span className="nav-label">الأسبوع:</span>
+        <div className="filters">
+          {weeksInMonth.map((w) => (
+            <button key={w} className={activeWeek === w ? 'chip active' : 'chip'} onClick={() => setWeek(w)}>{WEEK_NAMES[w - 1]}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="week-days-bar">
+        {daysInWeek.map((d) => (
+          <span key={d.date} className="week-day-chip">{AR_WEEKDAYS[new Date(d.date + 'T12:00:00').getDay()]} {parseInt(d.date.slice(8, 10), 10)}</span>
+        ))}
+      </div>
+
       <div className="filters">
-        <button className={filter === 'all' ? 'chip active' : 'chip'} onClick={() => setFilter('all')}>الكل ({allItems.length})</button>
+        <button className={filter === 'all' ? 'chip active' : 'chip'} onClick={() => setFilter('all')}>الكل ({counts.all})</button>
         <button className={filter === 'draft' ? 'chip active' : 'chip'} onClick={() => setFilter('draft')}>بانتظار الموافقة ({pending.length})</button>
         <button className={filter === 'published' ? 'chip active' : 'chip'} onClick={() => setFilter('published')}>منشورة ({counts.published})</button>
         <button className={filter === 'skipped' ? 'chip active' : 'chip'} onClick={() => setFilter('skipped')}>ملغاة / مرفوضة ({counts.skipped})</button>
       </div>
 
-      {data.days.map((day) => {
+      {daysInWeek.map((day) => {
         const items = day.items.filter((it) => {
           const s = overrides[it.id] || it.status
           if (filter === 'all') return true
@@ -403,7 +560,7 @@ function ConnectView() {
 }
 
 export default function App() {
-  const [view, setView] = useState('daily')
+  const [view, setView] = useState('home')
   const [overrides, setOverrides] = useState(() => loadJson('kbe-li-status', {}))
   const [notes, setNotes] = useState(() => loadJson('kbe-li-notes', {}))
 
@@ -440,12 +597,24 @@ export default function App() {
       </header>
 
       <nav className="tabs">
+        <button className={view === 'home' ? 'tab active' : 'tab'} onClick={() => setView('home')}>🏠 الملخصات</button>
+        <button className={view === 'kbe' ? 'tab active' : 'tab'} onClick={() => setView('kbe')}>📊 ملخص KBE</button>
+        <button className={view === 'smart' ? 'tab active' : 'tab'} onClick={() => setView('smart')}>🔒 ملخص Smart Solar</button>
         <button className={view === 'daily' ? 'tab active' : 'tab'} onClick={() => setView('daily')}>📅 العرض اليومي</button>
         <button className={view === 'weekly' ? 'tab active' : 'tab'} onClick={() => setView('weekly')}>🗓️ الخطة الأسبوعية</button>
         <button className={view === 'connect' ? 'tab active' : 'tab'} onClick={() => setView('connect')}>🤝 قائمة الإضافة</button>
       </nav>
 
       <main>
+        {view === 'home' ? (
+          <HomeView overrides={overrides} goTo={setView} />
+        ) : null}
+        {view === 'kbe' ? (
+          <KbeSummaryView overrides={overrides} goTo={setView} />
+        ) : null}
+        {view === 'smart' ? (
+          <SmartSolarView />
+        ) : null}
         {view === 'daily' ? (
           <DailyView overrides={overrides} onSetStatus={setStatus} onClearStatus={clearStatus} notes={notes} onSaveNote={saveNote} />
         ) : null}

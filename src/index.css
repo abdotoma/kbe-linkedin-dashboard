@@ -284,12 +284,49 @@ a { color: var(--copper); }
 .qtable th { background: var(--copper-soft); color: var(--mahogany); }
 .qtable tr:nth-child(even) td { background: var(--blush-soft); }
 
+/* ---------- summaries ---------- */
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 18px 0;
+}
+.summary-card { cursor: pointer; }
+.summary-card h2 { margin: 0 0 4px; font-size: 24px; color: var(--mahogany); }
+.summary-card.locked { background: var(--blush-soft); }
+.summary-card.locked h2 { color: var(--muted); }
+.summary-link { display: inline-block; margin-top: 12px; font-size: 17px; font-weight: 800; color: var(--copper); }
+.locked-note {
+  background: var(--rose-gold-soft);
+  border: 1px solid var(--rose-gold);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 16px;
+  color: var(--mahogany);
+  line-height: 1.8;
+}
+
+/* ---------- daily navigation: month → week → days ---------- */
+.nav-level { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.nav-level .filters { margin: 0; }
+.nav-label { font-size: 18px; font-weight: 800; color: var(--mahogany); white-space: nowrap; }
+.week-days-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }
+.week-day-chip {
+  background: var(--copper-soft);
+  color: var(--mahogany);
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 14px;
+}
+
 /* ---------- footer ---------- */
 .app-footer { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 14px; color: var(--muted); font-size: 15px; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
   .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
   .panels { grid-template-columns: 1fr; }
@@ -297,4 +334,5 @@ a { color: var(--copper); }
   .app-header h1 { font-size: 28px; }
   .edit-row { flex-direction: column; }
   .qtable { font-size: 14px; }
+  .nav-level { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
