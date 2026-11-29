@@ -170,10 +170,16 @@ export function mapInteractionToItem(row, peopleMap) {
       ? row.research_notes
       : {}
   const sources = Array.isArray(rn.sources) ? rn.sources : []
+  // DM follow-up drafts live in this same table with kind='comment'
+  // (the DB check constraint rejects kind='dm'/'message'), so they are
+  // detected only by the research_notes marker. They are never posts.
+  const isDm = rn.kind === 'dm_followup'
   return {
     id: row.id,
     sbId: row.id,
     kind: row.kind || 'comment',
+    isDm,
+    dmStep: Number.isInteger(rn.sequence_step) ? rn.sequence_step : null,
     author: row.post_author || '—',
     authorEn: '',
     company: (person && person.company) || '—',
@@ -199,6 +205,22 @@ export function mapInteractionToItem(row, peopleMap) {
     createdAt: row.created_at,
     checkType: row.check_type,
   }
+}
+
+// Split mapped daily items into post/comment cards and DM follow-up
+// drafts. DM rows are detected by the isDm flag (research_notes marker),
+// never by the kind column, which the DB forces to 'comment'.
+// DMs are listed newest first and never appear with the posts.
+export function splitDmItems(items) {
+  const posts = []
+  const dms = []
+  ;(items || []).forEach((it) => {
+    if (!it) return
+    if (it.isDm) dms.push(it)
+    else posts.push(it)
+  })
+  dms.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+  return { posts, dms }
 }
 
 // Group daily items by their Baghdad date, newest day first.

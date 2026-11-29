@@ -8,6 +8,7 @@ import {
   patchInteraction,
   buildPeopleMap,
   mapInteractionToItem,
+  splitDmItems,
   groupDays,
   mapWeeklyRow,
   latestWeeklyPlan,
@@ -224,6 +225,99 @@ function DraftCard({ item, statusOverride, onSetStatus, onClearStatus, editNote,
   )
 }
 
+/* ---------- بطاقة رسالة متابعة (DM) — نفس أزرار الموافقة/الرفض والحفظ ---------- */
+
+function DmCard({ item, statusOverride, onSetStatus, onClearStatus, editNote, onSaveNote, live, saving }) {
+  const status = statusOverride || item.status
+  const [noteDraft, setNoteDraft] = useState(editNote || '')
+  const [savedMsg, setSavedMsg] = useState(false)
+  const isDraft = item.status === 'draft'
+  const dmLang = /^[\u0600-\u06FF]/.test((item.draftText || '').trim()) ? 'ar' : 'en'
+
+  function saveNote() {
+    if (!noteDraft.trim()) return
+    onSaveNote(item.id, noteDraft.trim())
+    setSavedMsg(true)
+    setTimeout(() => setSavedMsg(false), 4000)
+  }
+
+  return (
+    <article className="card">
+      <header className="card-head">
+        <div>
+          <h3>{item.author}</h3>
+          <div className="card-meta">
+            {item.company} {item.role ? `— ${item.role}` : ''}
+          </div>
+          <div className="card-topic">
+            {item.dmStep ? `رسالة المتابعة ${item.dmStep} من 3` : 'رسالة متابعة'}
+          </div>
+        </div>
+        <div className="card-side">
+          <StatusBadge status={status} />
+          <span className="kind-chip">💬 رسالة متابعة</span>
+          {item.dmStep ? <span className="kind-chip">الرسالة {item.dmStep} من 3</span> : null}
+        </div>
+      </header>
+
+      <div className="card-info">
+        <span>{item.postedAgo}</span>
+      </div>
+
+      <div className="panels">
+        <Panel title="نص الرسالة" cls="p-draft" text={item.draftText} lang={dmLang} />
+        <Panel title="ترجمة الرسالة" cls="p-draft-ar" text={item.draftTextAr} lang="ar" />
+      </div>
+
+      {item.note ? <div className="item-note">📌 {item.note}</div> : null}
+      {item.research ? <div className="item-research">🔍 {item.research}</div> : null}
+
+      <div className="card-actions">
+        {isDraft ? (
+          <>
+            <button className="btn btn-approve" onClick={() => onSetStatus(item.id, 'approved')} disabled={status === 'approved' || saving}>
+              ✓ أوافق على إرسال هذه الرسالة
+            </button>
+            <button className="btn btn-reject" onClick={() => onSetStatus(item.id, 'rejected')} disabled={status === 'rejected' || saving}>
+              ✕ أرفضها
+            </button>
+          </>
+        ) : null}
+        {statusOverride ? (
+          <button className="btn btn-reset" onClick={() => onClearStatus(item.id)}>
+            إعادة تعيين الحالة
+          </button>
+        ) : null}
+        {saving ? <span className="publish-note">جارٍ الحفظ في Supabase…</span> : null}
+        <span className="publish-note">
+          {live
+            ? 'الموافقة تُحفظ في Supabase فوراً — سامر يراها ويرسل الرسالة بموعدها. لا تُرسل أي رسالة من هنا.'
+            : 'الموافقة هنا محلية فقط (تُحفظ بهذا المتصفح) — Supabase غير متصل. الإرسال يتم فقط بعد موافقتك، ويقوم به سامر.'}
+        </span>
+      </div>
+
+      <div className="edit-note">
+        <label>اطلب تعديلاً على هذه الرسالة:</label>
+        <div className="edit-row">
+          <input
+            type="text"
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="مثال: اختصرها، غيّر السؤال، اجعلها أبسط…"
+          />
+          <button className="btn btn-save" onClick={saveNote} disabled={saving}>حفظ الملاحظة</button>
+        </div>
+        {editNote ? <div className="saved-note">📝 ملاحظة التعديل المطلوبة: {editNote}</div> : null}
+        {savedMsg ? (
+          <div className="saved-ok">
+            {live ? 'تم حفظ الملاحظة في Supabase — سامر يراها ويطبّقها.' : 'تم حفظ الملاحظة بهذا المتصفح — أخبر سامر بها ليطبّقها.'}
+          </div>
+        ) : null}
+      </div>
+    </article>
+  )
+}
+
 /* ---------- الملخصات ---------- */
 
 // One shared connection state for every view: 'loading' while the live
@@ -295,8 +389,37 @@ function HomeView({ days, planPosts, sbState, overrides, goTo, smartDays, smartS
   )
 }
 
-function KbeSummaryView({ days, planPosts, planWeek, sbState, overrides, goTo }) {
+/* ---------- قسم الرسائل (DM) داخل ملخص KBE — منفصل عن البوستات ---------- */
+
+function MessagesSection({ dms, live, overrides, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
+  const pending = dms.filter((it) => (overrides[it.id] || it.status) === 'draft').length
+  return (
+    <section className="day-section" id="messages">
+      <h2>💬 الرسائل — رسائل المتابعة على LinkedIn</h2>
+      <p className="day-summary">
+        رسائل المتابعة (DM) للأشخاص الذين قبلوا طلب الإضافة — منفصلة تماماً عن التعليقات على البوستات، ولا تظهر معها أبداً.
+        {dms.length ? ` ${dms.length} رسالة · ${pending} بانتظار الموافقة.` : ' لا توجد رسائل متابعة حالياً.'}
+      </p>
+      {dms.map((it) => (
+        <DmCard
+          key={it.id}
+          item={it}
+          statusOverride={overrides[it.id]}
+          onSetStatus={onSetStatus}
+          onClearStatus={onClearStatus}
+          editNote={notes[it.id]}
+          onSaveNote={onSaveNote}
+          live={live}
+          saving={!!savingIds[it.id]}
+        />
+      ))}
+    </section>
+  )
+}
+
+function KbeSummaryView({ days, planPosts, planWeek, sbState, overrides, goTo, dms, live, onSetStatus, onClearStatus, notes, onSaveNote, savingIds }) {
   const s = kbeStats(days, planPosts, overrides)
+  const dmPending = (dms || []).filter((it) => (overrides[it.id] || it.status) === 'draft').length
   return (
     <div>
       <div className="week-head">
@@ -310,16 +433,28 @@ function KbeSummaryView({ days, planPosts, planWeek, sbState, overrides, goTo })
         <div className="stat stat-green"><strong>{s.connect.sent}</strong><span>طلب إضافة مُرسل</span></div>
         <div className="stat"><strong>{s.connect.approved}</strong><span>معتمد للإرسال</span></div>
         <div className="stat"><strong>{s.connect.pending}</strong><span>بانتظار بقائمة الإضافة</span></div>
+        <div className="stat stat-amber"><strong>{dmPending}</strong><span>رسالة بانتظار الموافقة</span></div>
       </div>
       <div className="card-actions">
         <button className="btn btn-save" onClick={() => goTo('daily')}>العرض اليومي ←</button>
         <button className="btn btn-save" onClick={() => goTo('weekly')}>الخطة الأسبوعية ←</button>
         <button className="btn btn-save" onClick={() => goTo('connect')}>قائمة الإضافة ←</button>
+        <button className="btn btn-save" onClick={() => document.getElementById('messages')?.scrollIntoView({ behavior: 'smooth' })}>الرسائل ↓</button>
       </div>
       <div className="how-box">
         <strong>الخطة الأسبوعية الحالية:</strong>
         <p>{planWeek.week} — {planWeek.summary}</p>
       </div>
+      <MessagesSection
+        dms={dms || []}
+        live={live}
+        overrides={overrides}
+        onSetStatus={onSetStatus}
+        onClearStatus={onClearStatus}
+        notes={notes}
+        onSaveNote={onSaveNote}
+        savingIds={savingIds}
+      />
     </div>
   )
 }
@@ -803,6 +938,7 @@ export default function App() {
 
   // Live Supabase data (null = not loaded / fallback to the JSON file).
   const [liveDays, setLiveDays] = useState(null)
+  const [liveDms, setLiveDms] = useState(null)
   const [livePlan, setLivePlan] = useState(null)
   const [sbState, setSbState] = useState(sbEnabled ? 'loading' : 'fallback')
   const [sbError, setSbError] = useState('')
@@ -819,6 +955,9 @@ export default function App() {
 
   const live = sbState === 'live'
   const days = liveDays || data.days
+  // DM follow-up drafts live apart from the posts (split at load time, so
+  // they never appear in the daily/posts lists or their counts).
+  const dms = liveDms || []
   const plan = livePlan || {
     week: data.weeklyPlan.week,
     summary: data.weeklyPlan.summary,
@@ -839,7 +978,11 @@ export default function App() {
         if (cancelled) return
         const peopleMap = buildPeopleMap(people)
         const items = dailyRows.map((r) => mapInteractionToItem(r, peopleMap))
-        setLiveDays(groupDays(items))
+        // DM follow-ups are detected by the research_notes marker and kept
+        // apart from the post/comment cards (see splitDmItems).
+        const { posts: postItems, dms: dmItems } = splitDmItems(items)
+        setLiveDays(groupDays(postItems))
+        setLiveDms(dmItems)
         const planRows = latestWeeklyPlan(weeklyRows)
         const extras = data.weeklyExtras || {}
         const posts = planRows.map((r, i) => ({
@@ -991,6 +1134,10 @@ export default function App() {
         if (it) return { kind: 'day', item: it }
       }
     }
+    if (liveDms) {
+      const it = liveDms.find((x) => x.id === id)
+      if (it) return { kind: 'dm', item: it }
+    }
     if (livePlan) {
       const p = livePlan.posts.find((x) => x.id === id)
       if (p) return { kind: 'plan', item: p }
@@ -1051,6 +1198,8 @@ export default function App() {
               items: d.items.map(apply),
             })),
           )
+        } else if (found.kind === 'dm') {
+          setLiveDms((prev) => (prev ? prev.map(apply) : prev))
         } else {
           setLivePlan((prev) =>
             prev
@@ -1095,6 +1244,10 @@ export default function App() {
               ...d,
               items: d.items.map((it) => (it.id === id ? { ...it, note: newNotes } : it)),
             })),
+          )
+        } else if (found.kind === 'dm') {
+          setLiveDms((prev) =>
+            prev ? prev.map((it) => (it.id === id ? { ...it, note: newNotes } : it)) : prev,
           )
         } else {
           setLivePlan((prev) =>
@@ -1154,7 +1307,21 @@ export default function App() {
           <HomeView days={days} planPosts={plan.posts} sbState={sbState} overrides={overrides} goTo={setView} smartDays={smartDays} smartState={smartState} />
         ) : null}
         {view === 'kbe' ? (
-          <KbeSummaryView days={days} planPosts={plan.posts} planWeek={plan} sbState={sbState} overrides={overrides} goTo={setView} />
+          <KbeSummaryView
+            days={days}
+            planPosts={plan.posts}
+            planWeek={plan}
+            sbState={sbState}
+            overrides={overrides}
+            goTo={setView}
+            dms={dms}
+            live={live}
+            onSetStatus={setStatus}
+            onClearStatus={clearStatus}
+            notes={notes}
+            onSaveNote={saveNote}
+            savingIds={savingIds}
+          />
         ) : null}
         {view === 'smart' ? (
           <SmartSolarView
